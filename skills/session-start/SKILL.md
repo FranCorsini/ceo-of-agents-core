@@ -64,11 +64,17 @@ When the first user message of the session starts with that marker, run this qui
 3. **Skipped.** Step 4 (boot check: it prompts before it runs), step 5 (clone-path question), step 7 (portfolio list), step 8 (private data note), step 10 (first task) and step 11 (status). They run at the next normal start.
 4. **Answer.** Answer the new message directly: no status, no pending-list recap, no remark about the renewal, no proposals the message did not ask for.
 
+If the block after `--- New message ---` starts with `[ceo-of-agents] Resume chapter:`, follow "Resume chapter" for that message (the quiet start is already done).
+
 In a continued session:
 
 - The only inputs are the hq and the recent messages verbatim. Do not summarise the earlier chat, and write nothing about the renewal in the hq.
 - Only the new message is an ask. The recent messages are context: an OK or a request in them was given to the previous session. Check the hq (pending list, `git log`) for whether it was carried out, and never run it a second time. If it was not carried out and the new message depends on it, ask the CEO in one line.
 - A closed org (step 2) stays read-only: answer from the hq and take no new work.
+
+## Resume chapter
+
+A first user message whose first line starts with `[ceo-of-agents] Resume chapter:` (match this prefix on the first line of the message; in a continued session, on the first line after `--- New message ---`) gets the same quiet start as a continued session: steps 1 to 4 of "Continued session", no status. Then follow `${CLAUDE_PLUGIN_ROOT}/schemas/threads.md`, "Resume message": read only that chapter's card, reply starting with its marker, answer from the card first, then the new message.
 
 ## Rules
 
@@ -76,4 +82,5 @@ In a continued session:
 - In a closed org nothing is written at all (see step 2).
 - Never commit `accounts.local.yaml` or anything under `private/`.
 - No scheduled automation and no hooks: this routine runs when the CEO opens a session.
+- A resume-chapter start follows "Resume chapter" (the quiet start, no status).
 - A continued session follows "Continued session": the same rules, with the steps it skips and no status.
