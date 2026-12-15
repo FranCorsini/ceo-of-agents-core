@@ -8,9 +8,9 @@
   is capped with a note; non-UTF-8 bytes do not crash.
 - The exact hook commands, run through `sh -c`, never exit 2, with and without
   the script present.
-- Every place that holds the settings block (the init-fleet skill and the
-  migration note, unreleased or folded into a versioned migration) has both
-  hooks exactly once.
+- The migration note's settings block (unreleased or folded into a versioned
+  migration) has both hooks exactly once (the renderer's output is checked by
+  check_render_hq.py).
 """
 import json
 import os
@@ -23,7 +23,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "compact-memory.py"
-SKILL = ROOT / "skills" / "init-fleet" / "SKILL.md"
 
 CMD = {
     mode: 'python3 "${CLAUDE_PROJECT_DIR}/.claude/hooks/compact-memory.py" %s || python "${CLAUDE_PROJECT_DIR}/.claude/hooks/compact-memory.py" %s || exit 1' % (mode, mode)
@@ -175,8 +174,8 @@ def hooks_block(text, label):
 def test_settings_blocks():
     notes = migration_notes()
     check("migration note for the compaction hooks found in migrations/unreleased/ or a versioned migration", bool(notes))
-    places = [(SKILL, "init-fleet skill")]
-    places += [(path, "migration note (%s)" % rel) for rel, path in notes]
+    # the init-fleet skill calls the renderer, which writes the hooks (check_render_hq.py checks them)
+    places = [(path, "migration note (%s)" % rel) for rel, path in notes]
     for path, label in places:
         if not path.exists():
             check(label + " exists", False, str(path))
