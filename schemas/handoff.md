@@ -8,7 +8,7 @@ A handoff is what a department (or any outside surface) leaves for the chief of 
 
 - `<from>` and `<to>` are department ids or `cos`; `<slug>` is kebab-case.
 
-## Frontmatter (five required fields, five optional)
+## Frontmatter (five required fields, four optional)
 
 | Field | Allowed values |
 |---|---|
@@ -23,8 +23,6 @@ Optional: `title`, a short plain-language title of the handoff (under 80 charact
 Optional: `initiative`, the slug of the initiative the brief named (see `schemas/initiative.md`). Leave the line out when there is none. The CoS then updates that initiative's `status.md`.
 
 Optional: `hold: true`, marking a note that is not ready to process. A department sets it on a note it is still updating and removes it when the note is final. The CoS sets it when it deliberately keeps a note for later and removes it when it processes the note. Optional with it: `held_since` (`YYYY-MM-DD`), the day the hold started; when it is missing, `date` serves. Leave both lines out when the note is not held. A front-end may show held notes apart from the ones waiting to be read.
-
-Optional: `pending_order`, a list of codes of open top-level pending items (A, D or T), highest first: the order the department proposes for those items, for example `pending_order: [ACME-A9, ACME-A7]` to put the store copy above the beta launch. The items are reordered among the places they hold now, so to move one to the top, name the current top item too. Say why in `## Ask or finding`. The CoS applies it with the `intake` skill, never moving an item the CEO placed (`by ceo`) (`schemas/pending-order.md`, "How the CoS changes it"). Leave the line out when there is none.
 
 If `needs_ceo_decision` is `yes`, `proposed_card` must be a question and the CoS adds a decision card (with a new D code) to company/decision-queue.md. If `no`, `proposed_card` is `none`.
 
@@ -60,7 +58,7 @@ Dropping it removes two compatibility shims.
 ## Validation checklist
 
 - Filename matches the pattern; `from`/`to` in the name equal the frontmatter fields.
-- All five required frontmatter fields present; `date` is valid; `title`, if present, is one line; `initiative`, if present, names a folder in `initiatives/`; `pending_order`, if present, is a list of at least two distinct codes.
+- All five required frontmatter fields present; `date` is valid; `title`, if present, is one line; `initiative`, if present, names a folder in `initiatives/`.
 - `needs_ceo_decision` and `proposed_card` are consistent (yes with a question, no with `none`).
 - The three H2 headings exist, in order; Ask or finding is at most 5 lines.
 - No secrets, credentials or sensitive personal data in the note.

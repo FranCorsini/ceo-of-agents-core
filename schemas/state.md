@@ -118,7 +118,7 @@ The CEO-facing lines (the same list as in "Language of CEO-facing lines") and ev
 
 ## Order of the list
 
-The line order of "Waiting on the CEO" carries no meaning: write a new line where it is convenient. A reader shows the items in the default order of `schemas/pending-order.md` (overdue first, then urgent, then the closest due date, then the oldest), or in the order the CEO set, kept in the optional `company/pending-order.md` (same schema). The CoS changes that order when the CEO asks, or when a department asks for it in a handoff and the CEO's own choices allow it.
+The line order of "Waiting on the CEO" carries no meaning: write a new line where it is convenient. The CoS shows the items in the default order of `schemas/pending-order.md` (overdue first, then urgent, then the closest due date, then the oldest), or in the order the CEO set, kept in the optional `company/pending-order.md` (same schema). The CoS changes that order when the CEO asks, and shows the list in it.
 
 ## Parent and child items
 

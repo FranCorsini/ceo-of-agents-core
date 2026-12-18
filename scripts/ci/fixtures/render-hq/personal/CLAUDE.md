@@ -125,7 +125,6 @@ Principles:
 - Every line carries its urgency (`high`, `normal` or `low`) and, after it, its kind: `{ok}` when the CEO approves and you then carry it out, `{do}` when only the CEO can do it, `{decide}` for a D item. Example: `- ME-A2 [normal] {ok}: **<title>**: <action> (due YYYY-MM-DD) (since YYYY-MM-DD)`; every open line has a due date (plugin's `schemas/state.md`, "Due marker").
 - Subtasks: a child item is indented two spaces under its parent, one level deep, with its own code, urgency and kind. Approving a parent never approves its children; once its own ask is answered it turns `{wait}` and goes with its last child (plugin's `schemas/state.md`).
 - Held work (open, not routed) gets one `{ok}` item, `start <issue or task>, <who would do it>`.
-- Order: the list is shown overdue first, then by urgency, then by the closest due date. When the CEO asks to move an item up or down, write the order to `company/pending-order.md` (plugin's `schemas/pending-order.md`); a department asks for an order with `pending_order` in its handoff, and never moves what the CEO placed. "Back to the usual order" deletes the file.
 - Tasks the CEO owns personally (reply to someone, chase an answer) are not on this list: they are `ME-T<n>` items in the optional `company/todo.md` (plugin's `schemas/todo.md`); create it the first time the CEO asks you to track one, and move a line to Done when the CEO says it is done.
 
 ## Documents
@@ -166,7 +165,6 @@ Analyses and notes start with the lifecycle frontmatter (`status`, `as_of`). The
 | How the CEO works with this org | `operating-model.md` |
 | Current state and the pending list | `company/state.md` |
 | The CEO's own tasks (optional) | `company/todo.md` |
-| The order the CEO set for the pending list (optional) | `company/pending-order.md` |
 | Open decision cards | `company/decision-queue.md` |
 | Decision records and index | `decisions/` |
 | Briefs | `company/briefs/` |

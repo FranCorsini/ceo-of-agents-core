@@ -1,12 +1,12 @@
 # Schema: company/pending-order.md (`pending-order/1`)
 
-An optional, hand-set order for the CEO's pending list: the open items of "Waiting on the CEO" in `company/state.md` (A and D items) and, when a reader shows them next to those, the open items of `company/todo.md` (T items). Without this file a reader shows the list in the default order below. With it, the items it names come first, in its order, and every other item follows in the default order.
+An optional, hand-set order for the CEO's pending list: the open items of "Waiting on the CEO" in `company/state.md` (A and D items) and, when the CoS shows them next to those, the open items of `company/todo.md` (T items). Without this file the CoS shows the list in the default order below. With it, the CoS shows the items it names first, in its order, and every other item follows in the default order.
 
-The file is opt-in. An hq without `company/pending-order.md` behaves as before: nothing creates it until the CEO, or a department through the chief of staff (CoS), asks to move an item. It is not in the boot set (`schemas/boot-set.md`): the session start does not read it. Owner: the CoS. Departments never edit it; they ask for a new order in a handoff (`schemas/handoff.md`, `pending_order`).
+The file is opt-in. An hq without `company/pending-order.md` behaves as before: nothing creates it until the CEO, through the chief of staff (CoS), asks to move an item. It is not in the boot set (`schemas/boot-set.md`): the session start does not read it. Owner: the CoS. Departments never edit it.
 
 ## Default order
 
-A reader (the desktop app, the CoS listing the items in chat) shows the top-level items in this order, each rule breaking the ties of the one before:
+The CoS shows the top-level items in this order, each rule breaking the ties of the one before:
 
 1. Overdue items first (`schemas/state.md`, "Due marker"), the most overdue (the earliest end of its due period) at the top, whatever their urgency.
 2. Then the urgent items: `high` before `normal`, `low` and no urgency.
@@ -31,7 +31,7 @@ Optional H1 title line `# Order of the pending list` directly after the frontmat
 `- <CODE> (by <who>)`
 
 - `<CODE>` is the code of an open top-level item: `<ORG_ID>-A<n>` or `<ORG_ID>-D<n>` from "Waiting on the CEO", or `<ORG_ID>-T<n>` from the Open section of `company/todo.md`. Never a child's code. Each code at most once.
-- `(by <who>)` is optional. It says who asked for this place: `ceo`, a department id from `departments[].id` in `org.yaml` (the CoS applied that department's request) or `cos` (the CoS's own choice). Absent means `cos`.
+- `(by <who>)` is optional. It says who chose this place: `ceo` or `cos` (the CoS's own choice). Absent means `cos`.
 - No other text: no titles, no comments. The file holds codes only, so it never needs translating and stays small.
 
 For example:
@@ -45,22 +45,21 @@ last_updated: 2026-01-15
 # Order of the pending list
 
 - ACME-T3 (by ceo)
-- ACME-A7 (by engineering)
+- ACME-A7 (by cos)
 - ACME-D5
 ```
 
-## How a reader uses it
+## How the CoS uses it
 
 - Take the codes in file order. Skip a code that is not an open top-level item (done, dropped, a child, a typo) and a repeated code: they are not errors.
 - The items found come first, in the file's order. Every other item follows in the default order.
-- A reader that cannot read the file (missing, unreadable frontmatter, wrong `schema`) uses the default order for every item.
+- If the CoS cannot read the file (missing, unreadable frontmatter, wrong `schema`), it uses the default order for every item.
 
 ## How the CoS changes it
 
 The CoS writes the file in a normal hq commit, never in the same turn as an unrelated change it has not told the CEO about.
 
-- **The CEO moves an item** ("put the vendor contract first", "the beta launch can go to the bottom", "move the price decision above the store copy"): take the list as it is shown now, move the item, and write the shown order, from the top down to the lowest place that changed, into the file. Mark each item the CEO moved `(by ceo)`; keep the `by` of the other lines. Items below the lowest changed place stay out of the file and keep the default order. Confirm in one line with titles, never codes.
-- **A department asks for an order** (a handoff with `pending_order`, processed by the `intake` skill): take the places the named items hold in the list as shown now, and put the named items back into those places in the proposed order. So a department reorders the items it names among themselves, and to move one to the top it names the current top item too. Write the shown order down to the lowest changed place, marking the moved items `(by <dept-id>)`. Never move an item marked `(by ceo)`: leave it in its place, apply the rest, and tell the CEO in one line what was not applied. Ignore codes that are not open top-level items. Report the change in the session status, by title.
+- **The CEO moves an item** ("put the vendor contract first", "the beta launch can go to the bottom", "move the price decision above the store copy"): take the list as it is shown now, move the item, and write the shown order, from the top down to the lowest place that changed, into the file. Mark each item the CEO moved `(by ceo)`; keep the `by` of the other lines. The CoS never moves an item marked `(by ceo)` for its own reasons. Items below the lowest changed place stay out of the file and keep the default order. Confirm in one line with titles, never codes.
 - **Back to the default order** ("sort it the usual way again", "reset the order"): delete the file. To release one item, delete its line.
 - **An item leaves the list** (done, dropped, promoted to the other file as a new code, moved under a parent): delete its line in the same commit. Delete the file when its last line goes.
 - **A new item** is not added to the file: it shows after the ranked items, in the default order. When that puts an urgent item (`high`, or overdue) below the ranked ones, say so in one line in the status and offer to move it up.
@@ -72,6 +71,6 @@ The portfolio brief of a holding keeps its own order across orgs; it does not re
 ## Validation checklist
 
 - Frontmatter has both fields; `schema` is `pending-order/1`; `last_updated` is a valid date and not in the future.
-- Every body line after the optional H1 matches `^- [A-Z][A-Z0-9]{1,7}-[ADT][0-9]+( \(by [a-z][a-z0-9-]*\))?$`.
-- No code appears twice. Every code is an open top-level item of `company/state.md` "Waiting on the CEO" or of `company/todo.md` Open (a reader tolerates a stale code, but the CoS removes it at the next write).
-- Every `by` value is `ceo`, `cos` or a department id of `org.yaml`.
+- Every body line after the optional H1 matches `^- [A-Z][A-Z0-9]{1,7}-[ADT][0-9]+( \(by (ceo|cos)\))?$`.
+- No code appears twice. Every code is an open top-level item of `company/state.md` "Waiting on the CEO" or of `company/todo.md` Open (a stale code is tolerated, but the CoS removes it at the next write).
+- Every `by` value is `ceo` or `cos`.
