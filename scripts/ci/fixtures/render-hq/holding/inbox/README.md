@@ -19,6 +19,7 @@ title: <short plain title>   # optional
 initiative: <slug>   # only when the brief named an initiative
 hold: true   # optional, see below
 held_since: YYYY-MM-DD   # optional, with hold
+pending_order: [<code>, <code>]   # optional, see below
 ---
 
 ## Ask or finding
@@ -32,6 +33,8 @@ Files, issues, PRs.
 ```
 
 `hold: true` marks a note that is not ready to process. A department sets it on a note it is still updating and removes it when the note is final. The CoS sets it when it deliberately keeps a note for later and removes it when it processes the note. `held_since` is the day the hold started; when it is missing, `date` serves. The CoS skips held notes, lists them in the status with their title and since when, and flags one held for more than 7 days.
+
+`pending_order` proposes a new order for some items of the CEO's pending list: their codes, highest first. The items swap among the places they hold now, so to move one to the top, name the current top item too; say why in `## Ask or finding`. The CoS applies it, except for items the CEO placed (marked `by ceo`), and records the order in `company/pending-order.md`.
 
 If `needs_ceo_decision` is `yes`, the CoS adds a card to `company/decision-queue.md` with its own `ACMEHQ-D<n>` code.
 
