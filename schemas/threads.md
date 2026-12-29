@@ -98,10 +98,13 @@ Frontmatter:
 | `updated` | date | `YYYY-MM-DD`; updated whenever the card changes; not before `opened` |
 | `resumed_from` | string | Optional. The slug of the earlier topic this one picks up (see "Fewer, broader topics"), matching the slug regex |
 | `source` | string | `chat` or `backfill` |
+| `streams` | list | Optional. Slugs of the streams the topic touches, `[<slug>, <slug>]` |
 
 Not written any more: `state`, `closed`, `pending`, `theme`. A reader ignores them when present (an old card, or an app that wrote them).
 
 Body, in this order: H1 with the title, then `## Summary` (one to three sentences), `## Where it stands`, `## Branches` (optional; a branch enters only if it got a follow-up; form `- idea|objection|option: <one line>. Outcome: decided|dropped|open.`) and `## Links` (decision records, issues, files). There is no "Still open" section: what waits on the CEO lives only in the pending list. The body is at most 400 words.
+
+`streams` only lets a stream find its topics (`schemas/stream.md`): a topic can name none or several, and cards are never grouped by stream. A card without it, an old one included, is valid.
 
 A card is never deleted. A topic has no state: it is not open, waiting or closed; the app shows it by its dates.
 
@@ -112,7 +115,7 @@ The CoS rewrites `line` and `line_as_of` of a topic whenever that topic got new 
 - at the latest when the topic changes (the next marker) or the chat ends;
 - right away when the CEO's position changed (a decision taken, an item approved or dropped).
 
-When a marker reuses an existing card (a resumed topic, or a card written weeks ago by a backfill), in the same turn the CoS rewrites `line` to where the CEO stands now and sets `line_as_of` and `updated` to today. Otherwise a front end places the topic at the old date and shows an old line. Before the commit, `python3 scripts/check-threads.py --touched` flags a changed card whose `updated` is not today or whose `line_as_of` is older than `updated`.
+When a marker reuses an existing card (a resumed topic, or a card written weeks ago by a backfill), in the same turn the CoS rewrites `line` to where the CEO stands now and sets `line_as_of` and `updated` to today. Otherwise a front end places the topic at the old date and shows an old line. Before the commit, `python3 scripts/check-threads.py --touched` flags a changed card whose `updated` is not today or whose `line_as_of` is older than `updated`. A card whose only change is its `streams` field is not a touched topic: a merge or split of streams retags old cards, and `updated` must not move them in the timeline.
 
 Only touched topics are rewritten. Opening the timeline never triggers a rewrite. A line older than the topic's last message is shown by the app with an "as of" marker, which covers the gap until the next rewrite.
 

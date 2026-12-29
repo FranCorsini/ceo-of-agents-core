@@ -44,6 +44,7 @@ Done:
 - `Status:` is optional. It says where the task stands in a few words (for example `waiting on Legal`, `draft sent`), and is rewritten, not appended to, when it changes.
 - `due` is the date by which the CEO wants the task done; `since` is the date the item was added; `done` is the date the CEO finished it.
 - **Due date.** Every Open line carries `(due <due>)` right before `(since ...)`, separated by one space. Its four forms (day `YYYY-MM-DD`, month `YYYY-MM`, quarter `YYYY-Qn`, year `YYYY`), when an item is overdue, and how the CoS sets and moves it are those of the due marker in `schemas/state.md` ("Due marker"). A task the CEO adds with a deadline ("by Friday", "before the board in March") takes it; otherwise the CoS infers one, loosely when unsure. A child's due date is at most its parent's. Done lines drop it.
+- **Stream (optional).** An Open line may name its stream inside the since marker, `(since 2026-01-10; stream beta-launch)`. Rules and the app version guard: `schemas/stream.md`, "Stream marker on an item". Before a commit that adds or removes such a line, run its check (same file, "Check").
 - Every line stays at most 300 characters. A task that needs more keeps one line and links a note.
 - T lines carry no kind in braces: a T item is always the CEO's own work.
 
@@ -65,7 +66,7 @@ Categories let the CEO read the list as a board grouped by type (for example `ad
 
 - **Add.** When the CEO names a task they will do themselves, add an Open line with the next code, its `due` and today's `since`, increment `next_todo`, set `last_updated`. A task that is part of an open task goes under it as a child.
 - **Update.** When the CEO reports progress, rewrite its `Status:`. When the CEO moves the deadline, rewrite its `due`.
-- **Done.** When the CEO says the task is done ("the vendor contract is reviewed", or its code), move its line to `## Done (last 7 days)`, drop the `Status:` and the `(due ...)` marker, and replace `(since ...)` with `(done YYYY-MM-DD)`. A done child moves there as a top-level line. A parent moves to Done only when it has no open children; if the CEO says a parent is done while children are open, ask once whether those are done too or dropped.
+- **Done.** When the CEO says the task is done ("the vendor contract is reviewed", or its code), move its line to `## Done (last 7 days)`, drop the `Status:` and the `(due ...)` marker, and replace `(since ...)`, with its stream marker, with `(done YYYY-MM-DD)`. A done task of a stream leaves an event there. A done child moves there as a top-level line. A parent moves to Done only when it has no open children; if the CEO says a parent is done while children are open, ask once whether those are done too or dropped.
 - **Prune.** Whenever the file is edited, delete Done lines whose `done` date is more than 7 days before today. Git history keeps them.
 - **Drop.** A task the CEO no longer wants is deleted from Open without moving to Done. Dropping a parent while children are open follows the same rule as Done: ask once whether the children are done too or dropped.
 - **Promote.** A task that turns out to need the org (an approval, a decision) becomes an A or D item in `company/state.md` with its own new code, and its T line is deleted.
@@ -96,7 +97,7 @@ categories: [admin, people]
 - Frontmatter has the three required fields; `schema` is `todo/1`. `categories`, when present, is a list of names without `#`.
 - The two H2 headings exist, spelled exactly, in the stated order, with no extra H2.
 - No section is empty: use `- none`.
-- Every Open line follows `- <ORG_ID>-T<n> [high|normal|low]: [**<title>**: ]<task> (due <due>) (since YYYY-MM-DD)`, with an optional one `#tag` at the end of the task and an optional `. Status: <status>` before the dates; a line without the due marker is still accepted, a malformed one is not; every Done line ends with `(done YYYY-MM-DD)`. `scripts/check-boot-set.sh` in the plugin reports the lines that do not, when the file exists.
+- Every Open line follows `- <ORG_ID>-T<n> [high|normal|low]: [**<title>**: ]<task> (due <due>) (since YYYY-MM-DD)` (the since marker may also hold `; stream <slug>`), with an optional one `#tag` at the end of the task and an optional `. Status: <status>` before the dates; a line without the due marker is still accepted, a malformed one is not; every Done line ends with `(done YYYY-MM-DD)`. `scripts/check-boot-set.sh` in the plugin reports the lines that do not, when the file exists.
 - A child line (two spaces, `- `, the same format with `since`) sits only in Open, right under a top-level Open item; an orphan child, any other indentation and any indented line in Done are reported by the script. T items have no kinds, so there is no `wait` here.
 - Every `#tag` is lowercase letters, digits and hyphens, at most one per line, and listed in `categories`.
 - Every T number is less than `next_todo`, and no code appears twice in the file.

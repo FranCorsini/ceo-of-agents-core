@@ -22,7 +22,8 @@ Rules:
   no-version, lower, equal and higher versions, and --app-line prints its line.
 - The script flags each problem on small in-memory cards, indexes and period
   files (schema, line, dates, legacy fields, key regex, text length and shape,
-  codes, open and empty periods, missing entries), warns at the cost-guard limits
+  codes, open and empty periods, missing entries), accepts an optional streams
+  list of distinct slugs, with and without PyYAML, warns at the cost-guard limits
   (400 words, 3 new topics per session, 40 topics per month) and never blocks.
 - Period summaries are written once: planning the missing entries on a complete
   file gives nothing.
@@ -365,6 +366,25 @@ def card_cases(errors):
         errors.append("a card with the optional Branches section is flagged")
 
 
+def streams_field_cases(errors):
+    """The optional streams field: a list of distinct slugs, with and without PyYAML."""
+    wanted = "streams must be a list"
+    cases = [("one slug", "[beta-launch]", False), ("two slugs", "[beta-launch, hiring]", False),
+             ("empty list", "[]", False), ("not a list", "beta-launch", True),
+             ("bad slug", "[Beta Launch]", True), ("repeated slug", "[hiring, hiring]", True),
+             ("slug over 60", "[" + "a" * 61 + "]", True)]
+    loader = script.yaml
+    try:
+        for mode in (loader, None):
+            script.yaml = mode
+            for name, value, flagged in cases:
+                found = script.card_problems("price-for-the-beta", card(streams=value))
+                if any(wanted in item for item in found) is not flagged or (not flagged and found):
+                    errors.append(f"streams case {name!r} (yaml {mode is not None}): got {found}")
+    finally:
+        script.yaml = loader
+
+
 def index_cases(errors):
     cards = {"a": ("First topic", "2026-11-02", "2026-11-04"), "b": ("Second topic", "2026-12-01", "2026-12-03")}
     good = "# Threads\n\n## 2026-12\n- [Second topic](b.md): 2026-12-01 to 2026-12-03\n\n## 2026-11\n- [First topic](a.md): 2026-11-02 to 2026-11-04\n"
@@ -535,11 +555,28 @@ def touched_cases(errors):
         code, out = run(root)
         if "new-topic.md: the card changed" not in out:
             errors.append(f"touched: a new card with an old updated must be flagged:\n{out}")
+        # A merge or split of streams retags a card: its `streams` field alone does not touch the topic.
+        tagged = card().replace("source:", "streams: [beta-launch]\nsource:")
+        (threads / "new-topic.md").unlink()
+        for text in (card(), tagged):
+            (threads / "beta-price.md").write_text(text, encoding="utf-8")
+            git(root, "add", "-A")
+            git(root, "commit", "-q", "--allow-empty", "-m", "base")
+        retagged = tagged.replace("[beta-launch]", "[hiring]")
+        for name, text in (("retagged", retagged), ("untagged", card())):
+            (threads / "beta-price.md").write_text(text, encoding="utf-8")
+            code, out = run(root)
+            if code != 0 or "beta-price.md" in out:
+                errors.append(f"touched: a card {name} with no other change must not be flagged:\n{out}")
+        (threads / "beta-price.md").write_text(retagged + "\nMore.\n", encoding="utf-8")
+        code, out = run(root)
+        if "beta-price.md: the card changed" not in out:
+            errors.append(f"touched: a retagged card with a changed body must be flagged:\n{out}")
 
 
 def main():
     errors = []
-    for check in (schema_sync, app_guard_cases, shipped_files, no_leftovers, fixtures, card_cases, index_cases,
+    for check in (schema_sync, app_guard_cases, shipped_files, no_leftovers, fixtures, card_cases, streams_field_cases, index_cases,
                   periods_cases, cost_guard_cases, cli_cases, touched_cases):
         check(errors)
     for error in errors:

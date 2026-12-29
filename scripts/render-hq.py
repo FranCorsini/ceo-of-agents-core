@@ -1260,7 +1260,7 @@ def self_checks(ctx, files, values, items, settings_text, errors, policy_files):
     for rel in ("company/looks.yaml",) if ctx["depts"] else ():
         if rel not in files:
             errors.append("missing %s" % rel)
-    for rel in (".gitignore", ".ignore", "archive/README.md", "initiatives/README.md", "company/threads/README.md", "company/threads/period-summaries.json"):
+    for rel in (".gitignore", ".ignore", "archive/README.md", "streams/README.md", "company/threads/README.md", "company/threads/period-summaries.json"):
         if rel not in files:
             errors.append("missing %s" % rel)
     gitignore = files[".gitignore"]

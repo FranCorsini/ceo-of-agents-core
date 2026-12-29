@@ -21,4 +21,4 @@ The new layout is drawn. Waiting for your OK on the store copy (ACME-A12).
 - Store copy for the start page (ACME-A12)
 
 ## Links
-- initiatives/start-page/status.md
+- departments/design-brand/2026-01-10-start-page.md

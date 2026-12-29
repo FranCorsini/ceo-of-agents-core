@@ -52,7 +52,6 @@ A reader that does not know a key treats the tip as not applicable, so new keys 
 | `{decision_code}` | The oldest open `{decide}` item | `ACME-D2: option b` |
 | `{cos_name}` | `cos.display_name` from `org.yaml`, or "the chief of staff" | `Ask Nora: Resume` |
 | `{department}` | The display name of a department in `org.yaml` that fits the tip | `Engineering` |
-| `{initiative}` | An open initiative idle past the tip's threshold | `pricing-page` |
 | `{repo}` | A repo named in the chat but missing from `repos:` | `acme/web` |
 
 The starter set uses only `{cos_name}`. The others, `{codes}` and `{decision_code}` included, are reserved for later tips. A phrase never asks the CEO to type a code: it names things in the CEO's own words, and the chief of staff matches them to the item (it shows items by title, never by code alone).

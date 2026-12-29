@@ -10,8 +10,10 @@ Reads company/threads/ and checks it against schemas/threads.md:
 - every card (company/threads/<slug>.md, not README.md) is a valid thread/2
   card: schema line, title, line (one sentence on one line, at most 160
   characters, no codes), line_as_of, opened, updated, optional resumed_from,
-  source, the body sections in order, no "Still open" section, and none of the
-  fields that are no longer written (state, closed, pending, theme);
+  source, optional streams (a list of distinct stream slugs; whether they exist
+  is checked by check-streams.py), the body sections in order, no "Still open"
+  section, and none of the fields that are no longer written (state, closed,
+  pending, theme);
 - the index README.md lists every card once, under "## YYYY-MM" headings
   (month of `opened`) newest first, as "- [<title>](<slug>.md): <opened> to
   <updated>", with no state and no theme;
@@ -35,7 +37,10 @@ is used. A missing company/threads/ is valid.
 With --touched (run before the commit), checks only the cards that git reports as
 changed or new in company/threads/: `updated` must be today and `line_as_of` must
 not be older than `updated`, so a resumed topic is refreshed in the same turn
-(schemas/threads.md, "Line rewrite rule"). Same output and exit code as above.
+(schemas/threads.md, "Line rewrite rule"). A card whose only change against HEAD
+is its `streams` field is not a touched topic: a merge or split of streams retags
+old cards, and `updated` must not move them in the timeline. Same output and exit
+code as above.
 
 With --app-line, prints one line, "app guard: ok" or "app guard: update the app
 first (app <version or unknown>, needs <min>)", and exits 0: an app session whose
@@ -131,6 +136,26 @@ def parse_date(value):
     return None
 
 
+def list_value(value):
+    """A frontmatter list, or None. Without PyYAML "[a, b]" arrives as a string."""
+    if isinstance(value, list):
+        return value
+    if yaml is None and isinstance(value, str) and value.startswith("[") and value.endswith("]"):
+        items = re.findall(r""" *("[^"]*"|'[^']*'|[^,]+) *(?:,|$)""", value[1:-1])
+        return [item.strip().strip("\"'") for item in items]
+    return None
+
+
+def unquote_value(value):
+    """A quoted frontmatter value without PyYAML: a double-quoted one reads as JSON."""
+    if value[0] == '"':
+        try:
+            return json.loads(value)
+        except ValueError:
+            pass
+    return value[1:-1]
+
+
 def split_card(text):
     """(frontmatter dict, body) or (None, text) when there is no readable frontmatter."""
     if not text.startswith("---\n"):
@@ -151,7 +176,7 @@ def split_card(text):
             key, _, value = line.partition(":")
             value = value.strip()
             if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-                value = value[1:-1]
+                value = unquote_value(value)
             data[key.strip()] = value
     return data, body
 
@@ -191,6 +216,10 @@ def card_problems(slug, text):
     resumed = front.get("resumed_from")
     if resumed is not None and (not isinstance(resumed, str) or not SLUG_RE.match(resumed) or resumed == slug):
         out.append("resumed_from must be the slug of another topic")
+    if "streams" in front:
+        streams = list_value(front["streams"])
+        if streams is None or not all(isinstance(s, str) and SLUG_RE.match(s) for s in streams) or len(set(streams)) != len(streams):
+            out.append("streams must be a list of distinct stream slugs")
     if front.get("source") not in ("chat", "backfill"):
         out.append("source must be chat or backfill")
     for field in LEGACY_FIELDS:
@@ -413,6 +442,20 @@ def check_dir(threads, today, complete=False):
     return problems, warnings, notes
 
 
+def only_streams_changed(root, name, front, body):
+    """True when the card differs from HEAD in its `streams` field only. name is the
+    path git status prints, from the repository root."""
+    try:
+        old = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{name}"],
+                             capture_output=True, check=True).stdout.decode("utf-8", errors="replace")
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    old_front, old_body = split_card(old.replace("\r\n", "\n"))
+    if old_front is None or old_body != body or old_front.get("streams") == front.get("streams"):
+        return False
+    return {k: v for k, v in old_front.items() if k != "streams"} == {k: v for k, v in front.items() if k != "streams"}
+
+
 def touched_problems(root, today):
     """Problems of the cards git reports as changed or new under company/threads/.
     A touched card must have updated == today and line_as_of not before updated."""
@@ -429,8 +472,8 @@ def touched_problems(root, today):
         path = root / name
         if not name.endswith(".md") or path.name == "README.md" or not path.is_file():
             continue
-        front, _ = split_card(path.read_text(encoding="utf-8"))
-        if not front:
+        front, body = split_card(path.read_text(encoding="utf-8"))
+        if not front or only_streams_changed(root, name, front, body):
             continue
         updated, as_of = parse_date(front.get("updated")), parse_date(front.get("line_as_of"))
         if updated != today:

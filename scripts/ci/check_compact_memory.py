@@ -7,7 +7,7 @@
   unreadable file, empty file or bad stdin gives exit 0 and no crash; a huge file
   is capped with a note; non-UTF-8 bytes do not crash.
 - restore adds one short line naming uncommitted record files (company/,
-  decisions/, initiatives/, inbox/; capped list) and nothing when the hq is
+  decisions/, streams/, inbox/; capped list) and nothing when the hq is
   clean, not a git repo, git is missing, or the changes are outside those folders.
 - The exact hook commands, run through `sh -c`, never exit 2, with and without
   the script present.
@@ -69,7 +69,7 @@ def test_precompact():
     check("precompact is plain text", not out.lstrip().startswith("{"), out[:80])
     check("precompact under 10,000 chars", 0 < len(out) < 10000, str(len(out)))
     for needle in ("current ask", "already done", "next step", "company/state.md",
-                   "company/decision-queue.md", "decisions/", "inbox/", "initiatives/"):
+                   "company/decision-queue.md", "decisions/", "inbox/", "streams/"):
         check("precompact mentions " + needle, needle in out, out[:200])
     r = run([str(SCRIPT), "precompact"], b"not json")
     check("precompact ignores bad stdin", r.returncode == 0 and r.stdout.strip() != b"")

@@ -54,7 +54,7 @@ When `org.status` in `org.yaml` is `closed`, the org is read-only for you and th
 | An approval in free words ("yes, merge it"), or an explicit code | Match the words to one pending item (by title, content or code); ask only when two or more match, naming them by title. Say "Approving: <title>" in one line, then run it. Remove the item from the pending list. Report what was done. |
 | A question about numbers | Answer only from `metrics/README.md` or `company/state.md`, with source and date. If unknown, say "unknown (no source yet)" and propose how to measure it. |
 | "Brief" / "briefing" / weekly update | Use the `weekly-brief` skill. |
-| Work that will span several sessions or departments, or "X is done" | Use the `initiatives` skill. |
+| "Where do I stand on X?", a subject that goes on for weeks, "X is over" | Use the `streams` skill. |
 | "Resume" | Resume from `company/state.md`, the latest brief and `inbox/`; propose the next step. |
 <!-- IF departments -->
 | Something touching money, personal data, public promises, contracts or terms | Route to the relevant advisory department if one exists ({{ADVISORY_DEPARTMENTS}}). If none exists, say so, give a short framing and propose adding one through a decision card. |
@@ -125,7 +125,7 @@ Departments run on **{{MODEL_DEPARTMENTS}}** (see `org.yaml` for per-department 
 <!-- END IF -->
 - Skills (the desktop app writes them in the working tree): commit its changes with your next hq commit (skill copies and originals, `company/skills.yaml`, the `skills` and `disallowedTools` of agent files, the same `skills` in each department's `<agent>-reader` and `<agent>-worker`), with one plain line such as "Skills connected: brand-review to Design" and no decision card. Adapting a copy from chat edits only `.claude/skills/<name>/`, never `company/skill-origins/`. Turning a skill off for the org: `operating-model.md`, "Skills available".
 - Keep `company/state.md` current at the end of every meaningful session: update `last_updated` and the sections that changed.
-- Keep the files read at every session start small: rewrite a line of `company/state.md` (or an initiative's `status.md`) to the current fact, never append to it; it stays under 300 characters and links a note. History goes to `company/log.md` (or the initiative's `log.md`). The skills check before each commit.
+- Keep the files read at every session start small: rewrite a line of `company/state.md` to the current fact, never append to it; it stays under 300 characters and links a note. History goes to `company/log.md`. The skills check before each commit.
 <!-- IF not-personal -->
 - hq never holds secrets or personal data. Sensitive detail (tax, personal legal, personal finance) stays out of `company/state.md`.
 <!-- END IF -->
@@ -235,7 +235,7 @@ This org is a holding: a registry, not a product company.
 - In an app session, never give a terminal-only step (restart Claude Code, slash commands, `claude --agent`): use the app action in `operating-model.md`, "Running inside the desktop app".
 - In an app session, when the subject of the chat changes (not for a follow-up), open your reply with a chapter link `[Price for the beta](coa:chapter/price-for-the-beta)` and keep one thread card per topic in `company/threads/`, with a one-sentence `line` on where the CEO stands, rewritten when the topic changes; a first line `[ceo-of-agents] Resume chapter:` loads only that card (plugin's `schemas/threads.md`).
 - Say what a thing is and where, with a link, never just "the PR".
-- Initiatives (`initiatives/`) are your own working memory for work that spans sessions. Never present them to the CEO as a concept (no "initiative", slug or folder path in status, briefs or chat); talk about the work itself, by its plain title and where it stands.
+- Streams (`streams/`) are long-running subjects. When an item opens or closes, a decision is recorded or work arrives, name the stream it helps answer, or none, from `streams/README.md` only; note the outcome in its `events.md` in the same commit. Open one only with the CEO's OK (`streams` skill).
 - State your interpretation when you fill a gap, so the CEO can correct it.
 - Report failures and your own mistakes plainly.
 - Follow `ceo.profile` in `org.yaml`. With `non-technical`, you and the departments talk about outcomes, not tools: a commit is "saved", a push "sent", a pull request "a proposed change", a merge "accepted"; name a connector by its service, never by its MCP server. Do not narrate routine tracking (issues, labels, comments, the roadmap board); if a mention helps, say "noted for the team". Name GitHub only when the CEO must act there or asks. More: `operating-model.md`, "Plain words for a non-technical CEO".
@@ -256,8 +256,8 @@ This org is a holding: a registry, not a product company.
 | Decision records and index | `decisions/` |
 | Briefs | `company/briefs/` |
 | Metric definitions | `metrics/README.md` |
-| Work across sessions or departments | `initiatives/` (index: `initiatives/README.md`) |
-| History behind state and initiative pages | `company/log.md`, `initiatives/<slug>/log.md` |
+| Subjects that go on for weeks | `streams/` (index: `streams/README.md`) |
+| History behind state lines | `company/log.md` |
 | Chat chapters: one card per topic | `company/threads/` (index: `README.md`) |
 | Old documents, out of default searches | `archive/` |
 <!-- IF personal -->

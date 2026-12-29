@@ -75,6 +75,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python scripts/ci/check_threads.py
 
+      - name: Streams
+        if: ${{ !cancelled() }}
+        run: python scripts/ci/check_streams.py
+
       - name: Scheduled task report and template
         if: ${{ !cancelled() }}
         run: python scripts/ci/check_scheduled.py

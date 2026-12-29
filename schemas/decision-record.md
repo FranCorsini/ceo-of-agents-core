@@ -15,6 +15,7 @@ A decision record captures one answered decision. Records are immutable once wri
 - Status: accepted            # accepted | superseded by NNNN | amended by NNNN
 - Card: ACME-D3               # or: none
 - Decided by: <ceo role id>
+- Stream: <slug>              # or: none
 ## Context
 ## Options
 ## Decision
@@ -28,6 +29,7 @@ A decision record captures one answered decision. Records are immutable once wri
 - `Status` values: `accepted`, `superseded by NNNN`, `amended by NNNN`.
 - `Card`: the D code of the card this record answers, or `none` (for example the setup record 0001).
 - `Decided by`: the CEO role id from org.yaml (`ceo.role_id`).
+- `Stream`: on every new record, the slug of the stream the decision helps to answer (`schemas/stream.md`, "Filing"), or `none`. Older records without the line stay valid and are not changed.
 - Options: lettered `(a)`, `(b)`, ... or bullets. Decision starts by naming the chosen option, then bullets. Keep each section short.
 
 ## Immutability
@@ -55,6 +57,7 @@ The index Status mirrors the record's Status line, and Summary mirrors its Summa
 - Status: accepted
 - Card: ACME-D3
 - Decided by: ceo
+- Stream: none
 
 ## Context
 The beta has no pricing; usage-based pricing was proposed by business.
@@ -77,7 +80,7 @@ The beta has no pricing; usage-based pricing was proposed by business.
 ## Validation checklist
 
 - Filename is four digits plus kebab slug; the number is unique and equals the number in the title.
-- Header bullets present in order: Date, Summary, Status, Card, Decided by (a record from an hq not yet migrated may lack Summary; readers accept it).
+- Header bullets present in order: Date, Summary, Status, Card, Decided by, Stream (an older record may lack Stream, and one from an hq not yet migrated may lack Summary; readers accept both).
 - The five H2 headings exist, in order.
 - `Status` is one of the three allowed forms; a `superseded by` or `amended by` target record exists.
 - `Card` code, when not `none`, no longer appears in decision-queue.md or state.md.
