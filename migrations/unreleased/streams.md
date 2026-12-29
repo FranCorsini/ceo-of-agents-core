@@ -143,10 +143,24 @@ Copy `${CLAUDE_PLUGIN_ROOT}/scripts/compact-memory.py` to `.claude/hooks/compact
 Only when `initiatives/README.md` exists. Put this line under its H1:
 
 ```
-Streams replaced initiatives (`streams/README.md`): no new initiative is opened, and the folders stay as they are.
+Streams replaced initiatives (`streams/README.md`): no new initiative is opened; the ones already open go on until they are closed (`streams` skill).
 ```
 
-Done when the line is there. Never move, delete or rewrite anything else in `initiatives/`.
+Done when that line is under the H1.
+
+In the same file, the text
+
+```
+The chief of staff opens, updates and closes initiatives;
+```
+
+becomes
+
+```
+The chief of staff updates and closes the ones already open;
+```
+
+Done when the old text is not there (if it never was, skip this edit). In this step, never move, delete or rewrite anything else in `initiatives/`.
 
 ## Step 8: open initiatives
 
@@ -159,7 +173,7 @@ For each yes:
 - by hand only: add one `decision` event for each decision record in its Links, with the record's own date, keeping the diary newest first;
 - only then look in "Products and status" of `company/state.md` for the line that names the initiative or links its folder. None: do nothing. A line only about where the initiative stands: copy it verbatim to `company/log.md` (`schemas/log.md`) and remove it. A line that also holds something else (pending work, another subject, a number): copy it verbatim to the log and rewrite it so only the other content stays. When in doubt, keep the line and tell the CEO. Never touch "Waiting on the CEO".
 
-A no changes nothing. Never move, delete or rewrite anything in `initiatives/`. No stream markers are written on items while the app version guard says so (`schemas/stream.md`, "App version guard").
+A no changes nothing: that initiative goes on as before until closed (`streams` skill). In this step, never move, delete or rewrite anything in `initiatives/`. No stream markers are written on items while the app version guard says so (`schemas/stream.md`, "App version guard").
 
 Done for an initiative when a diary references its folder. A second run asks only about those answered no, and another no changes nothing.
 
@@ -176,7 +190,7 @@ Offer, in chat, to find the first streams of this hq (`streams` skill, "First st
 - `streams/README.md` exists, with the sections Open and Closed.
 - `CLAUDE.md`, `operating-model.md`, `inbox/README.md` and the department agent files hold the new text, and no `from_catalog: own` agent file changed.
 - `.claude/hooks/compact-memory.py`, when present, is identical to the plugin's `scripts/compact-memory.py`.
-- Nothing in `initiatives/` was moved or deleted; only the line of step 7 was added.
+- The migration moved and deleted nothing in `initiatives/`; only the two edits of step 7 to its `README.md` were made.
 - Each new stream has a page with a question, a diary and an index line, and every line removed from or rewritten in `company/state.md` is in `company/log.md` as it was.
 - No existing decision record changed.
 - `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-streams.py"` from the hq root ends with a verdict of ok, or its findings are fixed or reported.

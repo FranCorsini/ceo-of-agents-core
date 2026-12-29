@@ -10,7 +10,8 @@ Two modes, chosen by the first argument:
   restore     SessionStart hook with the `compact` matcher. Prints the whole
               company/state.md read from disk, under a one-line header, so it
               is added as context right after compaction. When record files in
-              the hq (company/, decisions/, streams/, inbox/) have
+              the hq (company/, decisions/, streams/, initiatives/,
+              inbox/) have
               uncommitted changes, it adds one short line saying that the chief
               of staff records and commits them, and a department leaves them
               for the chief of staff and lists them in its handoff note. It says nothing when the hq is clean, is not a
@@ -38,7 +39,7 @@ For decisions, state, the pending list and records, do not paraphrase them: cite
 Do not copy the content of those files into the summary.
 """
 
-RECORD_DIRS = ("company", "decisions", "streams", "inbox")
+RECORD_DIRS = ("company", "decisions", "streams", "initiatives", "inbox")
 MAX_PATHS = 10
 GIT_TIMEOUT = 5  # seconds
 UNSAVED = "Unsaved hq record changes: %s. Before anything else: the chief of staff records and commits them; a department leaves them for the chief of staff and lists them in its handoff note.\n"

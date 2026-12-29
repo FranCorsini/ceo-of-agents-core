@@ -7,7 +7,7 @@
   unreadable file, empty file or bad stdin gives exit 0 and no crash; a huge file
   is capped with a note; non-UTF-8 bytes do not crash.
 - restore adds one short line naming uncommitted record files (company/,
-  decisions/, streams/, inbox/; capped list) and nothing when the hq is
+  decisions/, streams/, initiatives/, inbox/; capped list) and nothing when the hq is
   clean, not a git repo, git is missing, or the changes are outside those folders.
 - The exact hook commands, run through `sh -c`, never exit 2, with and without
   the script present.
@@ -150,6 +150,18 @@ def test_unsaved():
         check("dirty hq: state still printed first", out.startswith("Re-read from disk"))
         note = out[out.index(marker):]
         check("unsaved note is short", len(note) < 300, str(len(note)))
+
+        check("hq without initiatives/: not mentioned", "initiatives" not in out, out[-300:])
+        for rel in ("streams/s/events.md", "initiatives/i/status.md"):
+            Path(proj, rel).parent.mkdir(parents=True)
+            Path(proj, rel).write_text("x")
+        git(proj, "add", "streams", "initiatives")
+        git(proj, "commit", "-q", "-m", "records", "--", "streams", "initiatives")
+        for rel in ("streams/s/events.md", "initiatives/i/status.md"):
+            Path(proj, rel).write_text("edited")
+            out = run_restore(proj).stdout.decode("utf-8")
+            check("uncommitted edit reported: " + rel, rel in out, out[-300:])
+        git(proj, "checkout", "-q", "--", "streams", "initiatives")
 
         Path(proj, "inbox").mkdir()
         for i in range(13):
