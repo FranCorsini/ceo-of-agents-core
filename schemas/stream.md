@@ -169,7 +169,9 @@ Only this line holds the version; the check reads it. `unset` would mean nobody 
 - App session (the system prompt has a line starting `[ceo-of-agents] app session`): write markers only when the line has `(app X.Y.Z)` at that version or higher, compared as numbers. Otherwise write none and, once per session and only when one was due, tell the CEO in one plain line to update the app.
 - Terminal session: write them, unless the CEO also uses an older app with this hq.
 
-`check-streams.py --app-line "<line>"` prints the answer. When markers are first allowed, add them to the open items of a stream, in the next hq commit.
+`check-streams.py --app-line "<line>"` prints the answer. When markers are first allowed, add them to the open items of a stream, in the next hq commit, within the budget below.
+
+Before adding markers to several items at once, compare the size of `company/state.md` with its byte budget (`schemas/boot-set.md`). Add those that fit, in list order, and tell the CEO in one line how many were left out. `company/todo.md` has no such budget.
 
 ## Opening, and proposals
 
@@ -190,13 +192,13 @@ Facts filed elsewhere that fit better move to it.
 **The one-off calculation** proposes the streams of an existing history:
 
 - `streams.py list --estimate` prints the number of parts and facts and the rough input and output tokens, so an estimate can be shown before the start.
-- `streams.py list` prints the instructions, the existing streams, the refused subjects and the facts. A history over `LIST_MAX` is read in parts by period, oldest first: `list` prints part 1 and says `part 1 of N`; `list --part K --found <file>` prints part K with the subjects found so far and their fact ids, and asks for the whole updated list. No fact is left out.
+- `streams.py list` prints the instructions, the existing streams, the refused subjects and the facts. A topic card already tagged with an existing stream is no fact, except those of the `--events <slug>` stream. A history over `LIST_MAX` is read in parts by period, oldest first: `list` prints part 1 and says `part 1 of N`; `list --part K --found <file>` prints part K with the subjects found so far and their fact ids, and asks for the whole updated list. No fact is left out.
 - The answer is JSON, `{"proposals": [...]}`, of at most `OUT_BASE` plus `OUT_PER_FACT` tokens per fact read. There is no fixed number: every subject that passes the opening rule, "Same end, same stream" and the exclusions is proposed, none is added to fill a list, and `[]` is valid.
 - `streams.py open --from <file> --show` prints them, numbered by number of facts, and writes nothing. The CoS or a front end shows `SHOWN_FIRST` first, then "Show {n} more".
-- `streams.py open --from <file> [--pick 1,3]` creates the ticked ones, any number of them; the numbers are those of the full list. The room rule does not apply to what the CEO ticks in this first choice. Subjects not ticked are not created; the CEO can ask for them in chat later.
+- `streams.py open --from <file> [--pick 1,3]` creates the ticked ones, any number of them; the numbers are those of the full list. A topic card gives no event: `open` only adds the slug to its `streams` (in a split, in place of the old one), so a new diary may be `- none`. The room rule does not apply to what the CEO ticks in this first choice. Subjects not ticked are not created; the CEO can ask for them in chat later.
 - A cut answer: `open` keeps the complete proposals and prints `incomplete: the answer was cut, N complete proposals kept`. A front end then says so and offers to try again. An answer with no complete proposal is refused.
 
-**The weekly group.** Proposals (open, split, merge, close, corrections) come in one message, at most one every `PROPOSAL_DAYS` days unless the CEO asks. The check says when one is due. `streams.py group` prints what it needs: unfiled facts (with `maybe closed: <title> (<slug>)` under one that matches a closed stream, where it is then noted), open streams, room and refusals. The CoS reads that, never its memory, then runs `streams.py proposed`. A refusal is noted with `streams.py refuse` and not proposed again without new facts.
+**The weekly group.** Proposals (open, split, merge, close, corrections) come in one message, at most one every `PROPOSAL_DAYS` days unless the CEO asks. The check says when one is due. `streams.py group` prints what it needs: unfiled facts (with `maybe closed: <title> (<slug>)` under one that matches a closed stream, where it is then noted), open streams, room and refusals. The CoS reads that, never its memory, then has a worker run `streams.py proposed`. A refusal is noted with `streams.py refuse` and not proposed again without new facts.
 
 **Room.** `SOFT_OPEN` is soft. Above that many open streams, each group includes one merge or one close; `group` names the closest pair (most shared references, keywords and words of `question` and `about`), skipping refused merges. Never refuse or hide a subject for lack of room.
 
@@ -221,7 +223,7 @@ Only with the CEO's OK, only by the CoS, one commit each.
 Commands:
 
 - `streams.py merge <a> --into <b> --text T [--about A] [--question Q]`: A's events, items and topic cards move to B, keywords join, A is closed with `merged_into: <b>`. Records keep naming A: every reader resolves it, also in a leftover marker or card.
-- `streams.py open` with `split_from`, `split_text` (new diary) and `split_text_from` (old one): a new stream with the moved events. Then confirm both `question` and `about`.
+- `streams.py open` with `split_from`, `split_text` (new diary) and `split_text_from` (old one): a new stream with the moved events. Then confirm both `question` and `about`. `open` prints `still on <old>: ...` for each topic card and open item that still names the old stream: the CoS moves those that belong to the new one, in the same commit.
 
 A family is the streams connected by `merged_into` or `split_from`. Every event stays in exactly one diary.
 
@@ -231,7 +233,7 @@ Pass text to `streams.py` in single quotes, a `'` inside written `'\''`, never i
 
 Chat is the normal way to open, close and ask; a front end need not show streams or write any. One that does writes only on an explicit action of the CEO, which is the OK, and may make exactly two writes:
 
-- **Create.** It may offer proposed streams with title and `line` (and `question`, since this is a proposal), `SHOWN_FIRST` first. For each ticked one only, it writes `stream.md` (`status: open`), `events.md` and its line under `## Open`. Only when `streams/README.md` exists, never over an existing folder, following this schema: events only for things that happened, each dated that day, with references that exist; `- none` if none.
+- **Create.** It may offer proposed streams with title and `line` (and `question`, since this is a proposal), `SHOWN_FIRST` first. For each ticked one only, it writes `stream.md` (`status: open`), `events.md` and its line under `## Open`. Only when `streams/README.md` exists, never over an existing folder, following this schema: events only for things that happened, each dated that day, with references that exist; `- none` if none. A topic card gives no event.
 - **Close.** Exactly the changes of a close in "Closing and reopening", keeping the `line`.
 
 It writes nothing else: it never reopens, and makes no merge, split, marker, item, card, record or delete. If the index does not follow this format, it leaves it alone. It never commits: the CoS does, after the check. Unticked proposals leave no trace.

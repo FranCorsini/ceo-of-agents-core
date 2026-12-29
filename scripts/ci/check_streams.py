@@ -936,7 +936,7 @@ def writer_cases(errors, env, label):
         out = w.ok("open", "open", "--from", "-", "--pick", "1", text=offers, present=("item of supplier-choice: ACME-A1",))
         w.expect("open events", "streams/supplier-choice/events.md",
                  "- 2026-03-04 decision: Flat price for the beta (see decisions/0007-flat-price.md)",
-                 "- 2026-03-04 position: You compared offers. (see company/threads/offers.md)", OLD_EVENT)
+                 OLD_EVENT, absent=("position:", "company/threads/"))
         w.expect("event moved", "streams/beta-launch/events.md", "Tenth.", absent=(OLD_EVENT,))
         w.expect("card tagged", "company/threads/offers.md", "streams: [supplier-choice]", "updated: 2026-03-04")
         w.expect("page", "streams/supplier-choice/stream.md", "done_when: A contract is signed.", "question: Which supplier",
@@ -996,13 +996,15 @@ def writer_cases(errors, env, label):
         w.expect("index rebuilt", "streams/README.md", "My intro.", "Last proposals: none", "## Closed", "store-page/stream.md")
 
         code, out = w.cli("list", "--events", "store-page")
-        facts = ("topic:offers | 2026-03-04 | Offers", "item:ACME-A1", "decision:0007", "event:store-page:",
-                 "Existing streams:", "Store page")
-        if code != 0 or not all(f in out for f in facts) or "ACME-A9" in out:
+        facts = ("item:ACME-A1", "decision:0007", "event:store-page:", "Existing streams:", "Store page")
+        if code != 0 or not all(f in out for f in facts) or "ACME-A9" in out or "topic:offers" in out:
             errors.append(f"{label}writer list: exit {code}:\n{out}")
 
     line_cases(errors, env, label)
     split_cases(errors, env, label)
+    topic_cases(errors, env, label)
+    split_left_cases(errors, env, label)
+    fit_cases(errors, env, label)
     instruction_cases(errors, env, label)
     part_cases(errors, env, label)
     cut_cases(errors, env, label)
@@ -1056,6 +1058,59 @@ def split_cases(errors, env, label):
             "Price", facts=[fact], split_from="beta-launch", split_text="Price started.", split_text_from="You split it.")))
         if "warning:" in out or "fold" in out:
             errors.append(f"{label}writer small split: {out}")
+
+
+def topic_cases(errors, env, label):
+    """A topic card is tagged, gives no event, and a tagged one is filed."""
+    bare = topic("Bare card", "2026-03-06").replace("line: Ok.\n", "")
+    files = dict(EMPTY, **{"company/threads/bare.md": bare,
+                           "company/threads/offers.md": topic("Offers", "2026-03-06"),
+                           "company/threads/free.md": topic("Free card", "2026-03-06")})
+    with tempfile.TemporaryDirectory() as tmp:
+        w = Writer(errors, Path(tmp), env, label, files)
+        out = w.ok("only topics", "open", "--from", "-", text=as_json(proposal(facts=["topic:bare", "topic:offers"])))
+        if "skipped" in out:
+            errors.append(f"{label}writer only topics: {out}")
+        w.expect("no line card tagged", "company/threads/bare.md", "streams: [supplier-choice]")
+        w.expect("card tagged", "company/threads/offers.md", "streams: [supplier-choice]")
+        w.expect("empty diary", "streams/supplier-choice/events.md", "- none", absent=("position:",))
+        for name, args, present, absent in (
+                ("list", ("list",), ("topic:free",), ("topic:bare", "topic:offers")),
+                ("list estimate", ("list", "--estimate"), ("facts: 1\n",), ()),
+                ("list with events", ("list", "--events", "supplier-choice"),
+                 ("topic:free", "topic:bare", "topic:offers"), ()),
+                ("group", ("group",), ("topic:free",), ("topic:bare", "topic:offers"))):
+            code, out = w.cli(*args)
+            if code != 0 or not all(x in out for x in present) or any(x in out for x in absent):
+                errors.append(f"{label}writer {name} of tagged cards: exit {code}:\n{out}")
+
+
+def split_left_cases(errors, env, label):
+    """A split prints what still names the old stream."""
+    files = hq(item(), item("ACME-A2", marker=""),
+               **{"company/threads/moved.md": topic("Moved card", "2026-03-06", "streams: [beta-launch]\n"),
+                  "company/threads/kept.md": topic("Kept card", "2026-03-06", "streams: [beta-launch]\n")})
+    split = proposal("Store page", facts=["topic:moved"], split_from="beta-launch", split_text="The page started.",
+                     split_text_from="You split the store page out.")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = Writer(errors, Path(tmp), env, label, files)
+        out = w.ok("split with leftovers", "open", "--from", "-", text=as_json(split), present=(
+            "still on beta-launch: item ACME-A1 approve the listing\n",
+            "still on beta-launch: topic company/threads/kept.md Kept card\n"))
+        if "topic company/threads/moved.md" in out or "ACME-A2" in out:
+            errors.append(f"{label}writer split prints too much:\n{out}")
+        w.expect("card moved", "company/threads/moved.md", "streams: [store-page]")
+
+
+def fit_cases(errors, env, label):
+    """The fit check comes at every 10th event only."""
+    for count, due in ((10, False), (19, True)):
+        lines = [f"- 2026-02-20 done: Step {n}." for n in range(count)]
+        with tempfile.TemporaryDirectory() as tmp:
+            w = Writer(errors, Path(tmp), env, label, hq(**stream(events=diary(*lines))))
+            out = w.ok("fit", "note", "beta-launch", "--kind", "done", "--text", "Next.", "--line-unchanged")
+            if ("fit check" in out) is not due:
+                errors.append(f"{label}writer fit check at event {count + 1}:\n{out}")
 
 
 def taken_slug(errors, w):

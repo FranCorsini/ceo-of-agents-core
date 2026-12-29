@@ -432,8 +432,23 @@ def scheduled_codes(hq):
     return {i["code"] for i in items if i["section"] == "open" and i["scheduled"]}
 
 
-def take_fact(hq, fact, slug, taken, messages):
-    """The event line of a fact for a new stream (None: no event); moves it when filed."""
+def card_tags(front):
+    return [str(t) for t in cs.list_value((front or {}).get("streams")) or []]
+
+
+def topic_cards(hq):
+    """(rel, front, body) of every readable topic card, with the planned changes."""
+    for path in sorted((hq.root / "company" / "threads").glob("*.md")):
+        if path.name != "README.md":
+            rel = f"company/threads/{path.name}"
+            front, body = cs.split_card(hq.changes[rel] if rel in hq.changes else cs.read(path))
+            if front:
+                yield rel, front, body
+
+
+def take_fact(hq, fact, slug, origin, taken, messages):
+    """The event line of a fact for a new stream (None: no event); moves it when filed.
+    A topic card is only tagged: its line is a status text, not an event."""
     kind, _, rest = fact.partition(":")
     if fact in taken and kind in ("event", "decision"):
         raise Refused(f"{fact} is in two proposals")
@@ -464,29 +479,28 @@ def take_fact(hq, fact, slug, taken, messages):
                 continue
             for event in hq.events(source):
                 if event["kind"] == "decision" and event["ref"] and cs.reference_path(event["ref"]) == ref:
-                    return take_fact(hq, f"event:{source}:{event_id(event['raw'])}", slug, taken, messages)
-        text, name = strip_codes(summary) or strip_codes(title), "decision"
+                    return take_fact(hq, f"event:{source}:{event_id(event['raw'])}", slug, origin, taken, messages)
+        text = strip_codes(summary) or strip_codes(title)
     elif kind == "topic":
         ref, front, _ = card_of(hq, rest)
-        day = cs.parse_date(front.get("line_as_of"))
-        text, name = strip_codes(front.get("line")), "position"
+        tags = card_tags(front)
+        new = [slug if t == origin else t for t in tags] if origin in tags else tags + [slug]
+        new = list(dict.fromkeys(new))
+        if new != tags:
+            hq.changes[ref] = set_fields(hq.read(ref), {"streams": quote_list(new)})
+        return None
     else:
         raise Refused(f"unknown fact {fact}")
     if not text or day is None:
         messages.append(f"skipped {fact}: no usable text or date")
         return None
     text = shorten(text, cs.EVENT_TEXT_MAX)
-    spare = cs.EVENT_LINE_MAX - len(f"- {day} {name}:  (see {ref})")
+    spare = cs.EVENT_LINE_MAX - len(f"- {day} decision:  (see {ref})")
     try:
-        line = event_line(day.isoformat(), name, shorten(text, max(spare, 4)), ref)
+        return event_line(day.isoformat(), "decision", shorten(text, max(spare, 4)), ref)
     except Refused as error:
         messages.append(f"skipped {fact}: {error}")
         return None
-    if kind == "topic":
-        tags = cs.list_value(front.get("streams")) or []
-        if slug not in tags:
-            hq.changes[ref] = set_fields(hq.read(ref), {"streams": quote_list([str(t) for t in tags] + [slug])})
-    return line
 
 
 def keywords_in(value):
@@ -583,6 +597,7 @@ def cmd_open(hq, args):
             raise Refused(f"--pick takes distinct numbers from 1 to {len(proposals)}")
         proposals = [proposals[n - 1] for n in numbers]
     taken, messages, today = set(), [], hq.today.isoformat()
+    origins = []
     if not proposals:
         print("nothing to open: no proposals")
         return
@@ -621,7 +636,7 @@ def cmd_open(hq, args):
             raise Refused("facts must be a list of ids")
         diary = f"# Events: {title}\n\nNewest first, one line per event.\n\n- none\n"
         for fact in dict.fromkeys(facts):
-            line = take_fact(hq, fact, slug, taken, messages)
+            line = take_fact(hq, fact, slug, origin, taken, messages)
             if line and line not in diary.split("\n"):
                 diary = add_event(diary, line)
         if origin is not None:
@@ -636,10 +651,22 @@ def cmd_open(hq, args):
         if origin is not None:
             hq.add_event(origin, kept)
             hq.touch(origin)
+            origins.append(origin)
         messages.append(f"opened: {slug} ({title})")
+    for origin in dict.fromkeys(origins):
+        messages += left_behind(hq, origin)
     if cut:
         print(cut)
     finish(hq, messages)
+
+
+def left_behind(hq, old):
+    """What still names a stream after a split: open items and topic cards."""
+    marked = {item["code"] for rel in cs.ITEM_FILES for item in cs.parse_items(hq.read(rel) or "")
+              if item["section"] == "open" and f"stream {old}" in item["parts"]}
+    out = [f"still on {old}: item {code} {title}" for code, _, title in open_items(hq) if code in marked]
+    return out + [f"still on {old}: topic {rel} {front.get('title') or Path(rel).stem}"
+                  for rel, front, _ in topic_cards(hq) if old in card_tags(front)]
 
 
 def cmd_close(hq, args):
@@ -716,12 +743,8 @@ def cmd_merge(hq, args):
     hq.touch(a, {"status": "closed", "closed": hq.today.isoformat(), "merged_into": b})
     messages = []
     retag_items(hq, a, b, messages)
-    for path in sorted((hq.root / "company" / "threads").glob("*.md")):
-        if path.name == "README.md":
-            continue
-        card = f"company/threads/{path.name}"
-        front = cs.split_card(hq.read(card))[0]
-        tags = [str(t) for t in cs.list_value((front or {}).get("streams")) or []]
+    for card, front, _ in topic_cards(hq):
+        tags = card_tags(front)
         if a in tags:
             tags = list(dict.fromkeys(b if t == a else t for t in tags))
             hq.changes[card] = set_fields(hq.read(card), {"streams": quote_list(tags)})
@@ -795,17 +818,16 @@ def one_off_facts(hq, events_slug):
             text += f": {shorten(strip_codes(summary), cs.EVENT_TEXT_MAX)}"
         facts.append((str(day or ""), f"{ident} | {day or ''} | {text}"))
 
-    for path in sorted((hq.root / "company" / "threads").glob("*.md")):
-        if path.name == "README.md":
+    slugs = set(hq.slugs())
+    for rel, front, body in topic_cards(hq):
+        if cs.card_filed(front, slugs) and events_slug not in card_tags(front):
             continue
-        front, body = cs.split_card(path.read_text(encoding="utf-8", errors="replace"))
-        if not front:
-            continue
+        stem = Path(rel).stem
         summary = front.get("line")
         if not summary:
             found = re.search(r"^## Summary\s*\n(.*?)(?=^## |\Z)", body, re.M | re.S)
             summary = found.group(1) if found else ""
-        add(f"topic:{path.stem}", cs.parse_date(front.get("updated")), front.get("title") or path.stem, summary)
+        add(f"topic:{stem}", cs.parse_date(front.get("updated")), front.get("title") or stem, summary)
     for code, since, title in open_items(hq):
         add(f"item:{code}", since, title)
     for path in cs.record_files(hq.root):

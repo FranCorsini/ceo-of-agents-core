@@ -56,7 +56,7 @@ When the CEO asks to close the org (and `org.status` is not already `closed`):
    - `org.yaml`: add `  status: closed` right after the `purpose:` line under `org:`; when a `status:` line is already there (`open`), change it to `closed`. Touch no other line.
    - `company/state.md`: set `last_updated` to today and add one line under "Products and status": `- Org closed: read-only since YYYY-MM-DD, see decisions/NNNN-close-the-org.md (as of YYYY-MM-DD)` (one line, under 300 characters). Remove from "Waiting on the CEO" and "Open decisions" only the items the CEO dropped or moved: the record lists them. Frozen items stay, as they are. Do not change `next_action` or `next_decision`.
    - `company/decision-queue.md`: remove the cards the CEO dropped or moved, the same way; keep the frozen ones. If the queue becomes empty, write `_No open decisions._`.
-   - For a stream the CEO dropped or moved, run `streams.py close` (`streams` skill); a frozen stream is left as it is.
+   - For a stream the CEO dropped or moved, put `streams.py close` in the worker brief (`streams` skill); a frozen stream is left as it is.
    - Apart from the task records of step 3, do not touch `inbox/`, the product repos or any other file.
 
 5. **Commit** in the same turn, before you reply. The gate for `hq-commit` is "notice": write one line to the CEO (what, where; for example "Committing to hq main: record 0012 closes the org, org.yaml and state.md updated."), then commit with a message like `docs: close the org (decision NNNN)` and the attribution lines required by the session. The commit and the push are one `hq-commit` covered by that line: then push with `git push origin HEAD`, and skip the push when `git remote` is empty.

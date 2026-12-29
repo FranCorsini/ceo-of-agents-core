@@ -154,10 +154,10 @@ Take each initiative whose `status.md` says `state: active` or `state: paused` a
 
 For each yes:
 
-- create the stream with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/streams.py" open`, or by hand to the schema: the confirmed `question` and `about`, the `line` from its State and Next step, `status: open` (for a paused one too), `opened` today, and its index line under `## Open`. With `open`, name each decision record in its Links as a fact `decision:NNNN`;
+- create the stream with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/streams.py" open`, or by hand to the schema: the confirmed `question` and `about`, the `line` from its State and Next step, `status: open` (for a paused one too), `opened` today, 1 to 8 `keywords` taken from its title and Goal, and its index line under `## Open`. With `open`, name each decision record in its Links as a fact `decision:NNNN`;
 - record one `fact` event dated today, "Followed until now as a piece of work with its own page." in the chat language, with `initiatives/<slug>/status.md` as its reference (`streams.py note`, `--line-unchanged`);
 - by hand only: add one `decision` event for each decision record in its Links, with the record's own date, keeping the diary newest first;
-- only then remove its line from `company/state.md`, copying the old line verbatim to `company/log.md`.
+- only then look in "Products and status" of `company/state.md` for the line that names the initiative or links its folder. None: do nothing. A line only about where the initiative stands: copy it verbatim to `company/log.md` (`schemas/log.md`) and remove it. A line that also holds something else (pending work, another subject, a number): copy it verbatim to the log and rewrite it so only the other content stays. When in doubt, keep the line and tell the CEO. Never touch "Waiting on the CEO".
 
 A no changes nothing. Never move, delete or rewrite anything in `initiatives/`. No stream markers are written on items while the app version guard says so (`schemas/stream.md`, "App version guard").
 
@@ -165,7 +165,7 @@ Done for an initiative when a diary references its folder. A second run asks onl
 
 ## Step 9: lines of the state that a stream covers
 
-Only once streams exist. Propose to the CEO, as one list, each line of "Products and status" in `company/state.md` that a stream now covers. Say that `company/state.md` has a byte budget and that each stream marker on an item uses some of it. For each yes, copy the line verbatim to `company/log.md` (`schemas/log.md`) and remove it from `company/state.md`. A no changes nothing. Done when every line the CEO accepted is in the log and gone from the state.
+Only once streams exist. Propose to the CEO, as one list, each line of "Products and status" in `company/state.md` that a stream now covers. Say that `company/state.md` has a byte budget and that each stream marker on an item uses some of it. For each yes, copy the line verbatim to `company/log.md` (`schemas/log.md`) and remove it from `company/state.md`; rewrite instead, as in step 8, a line that also holds something else. A no changes nothing. Markers added to several items at once fit the budget (`schemas/stream.md`, "Stream marker on an item"). Done when every line the CEO accepted is in the log and gone from the state or rewritten.
 
 ## Step 10: first streams (optional)
 
@@ -177,7 +177,7 @@ Offer, in chat, to find the first streams of this hq (`streams` skill, "First st
 - `CLAUDE.md`, `operating-model.md`, `inbox/README.md` and the department agent files hold the new text, and no `from_catalog: own` agent file changed.
 - `.claude/hooks/compact-memory.py`, when present, is identical to the plugin's `scripts/compact-memory.py`.
 - Nothing in `initiatives/` was moved or deleted; only the line of step 7 was added.
-- Each new stream has a page with a question, a diary and an index line, and every line removed from `company/state.md` is in `company/log.md`.
+- Each new stream has a page with a question, a diary and an index line, and every line removed from or rewritten in `company/state.md` is in `company/log.md` as it was.
 - No existing decision record changed.
 - `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-streams.py"` from the hq root ends with a verdict of ok, or its findings are fixed or reported.
 - `sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-boot-set.sh"` from the hq root shows no new issue.

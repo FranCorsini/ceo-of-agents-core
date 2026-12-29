@@ -803,9 +803,14 @@ def base_problems(root, ref, streams):
 
 # The weekly group
 
+def card_filed(front, streams):
+    """A topic card tagged with an existing stream is filed."""
+    return any(str(slug) in streams for slug in list_value(front.get("streams")) or [])
+
+
 def unfiled_facts(root, streams, today):
     """(date, id, title) of the last UNFILED_DAYS days with no stream, newest first:
-    records that name none and that no diary points to, topic cards without streams."""
+    records that name none and that no diary points to, topic cards tagged with no existing stream."""
     since = today - dt.timedelta(days=UNFILED_DAYS)
     pointed = pointed_paths(streams)
     facts = []
@@ -821,7 +826,7 @@ def unfiled_facts(root, streams, today):
         if path.name == "README.md":
             continue
         front, _ = split_card(read(path))
-        if front and not list_value(front.get("streams")):
+        if front and not card_filed(front, streams):
             facts.append((parse_date(front.get("updated")), f"topic:{path.stem}", str(front.get("title") or path.stem)))
     return sorted((f for f in facts if f[0] and since <= f[0] <= today), reverse=True)
 
