@@ -7,7 +7,8 @@ Rules:
   the event pattern and the slug regex match the text. The slug regex is the same
   in schemas/stream.md, schemas/threads.md and the scripts, and the boot-set
   check caps the slug at 60 too. skills/streams/SKILL.md is under its size cap
-  and every limit it repeats equals its constant.
+  and every limit it repeats equals its constant; STATE_MAX equals the budget of
+  company/state.md in schemas/boot-set.md.
 - App version guard: schemas/stream.md holds exactly one "Minimum app version"
   line, `unset` or a version, and the version appears nowhere else in it; no other
   file under schemas/, skills/, scripts/ or templates/ states one; the function
@@ -24,7 +25,8 @@ Rules:
   the open streams, room and refusals and writes nothing. The one-off list: parts
   with the subjects found so far, the estimate, the output bound, a cut answer,
   no proposal, more than are shown first. find: accents, closed streams, weights.
-  All of it also without PyYAML.
+  "## To tag": its format, the tag command, merge, split and how readers count
+  the listed cards and items. All of it also without PyYAML.
 """
 import hashlib
 import importlib.util
@@ -181,7 +183,11 @@ def schema_sync(errors):
     table = text.split("## Limits", 1)[-1].split("\n## ", 1)[0]
     stated = {name: int(value) for name, value in re.findall(r"^\| `([A-Z_]+)` \| (\d+) \|", table, re.M)}
     constants = {name: value for name, value in vars(script).items()
-                 if re.fullmatch(r"[A-Z_]+", name) and type(value) is int}
+                 if re.fullmatch(r"[A-Z_]+", name) and type(value) is int and name != "STATE_MAX"}
+    boot = (ROOT / "schemas" / "boot-set.md").read_text(encoding="utf-8")
+    budget = re.findall(r"^\| `company/state\.md` \| \d+ KiB \(([\d,]+) bytes\)", boot, re.M)
+    if [int(n.replace(",", "")) for n in budget] != [script.STATE_MAX]:
+        errors.append(f"STATE_MAX {script.STATE_MAX} differs from the state.md budget of schemas/boot-set.md: {budget}")
     if stated != constants:
         differ = sorted(set(stated.items()) ^ set(constants.items()))
         errors.append(f"the Limits table of schemas/stream.md differs from check-streams.py: {differ}")
@@ -996,13 +1002,15 @@ def writer_cases(errors, env, label):
         w.expect("index rebuilt", "streams/README.md", "My intro.", "Last proposals: none", "## Closed", "store-page/stream.md")
 
         code, out = w.cli("list", "--events", "store-page")
-        facts = ("item:ACME-A1", "decision:0007", "event:store-page:", "Existing streams:", "Store page")
-        if code != 0 or not all(f in out for f in facts) or "ACME-A9" in out or "topic:offers" in out:
+        facts = ("decision:0007", "event:store-page:", "Existing streams:", "Store page")
+        if code != 0 or not all(f in out for f in facts) or "item:ACME-A1" in out or "ACME-A9" in out or "topic:offers" in out:
             errors.append(f"{label}writer list: exit {code}:\n{out}")
 
     line_cases(errors, env, label)
     split_cases(errors, env, label)
     topic_cases(errors, env, label)
+    tag_cases(errors, env, label)
+    listed_cases(errors, env, label)
     split_left_cases(errors, env, label)
     fit_cases(errors, env, label)
     instruction_cases(errors, env, label)
@@ -1085,6 +1093,217 @@ def topic_cases(errors, env, label):
                 errors.append(f"{label}writer {name} of tagged cards: exit {code}:\n{out}")
 
 
+def to_tag(*ids):
+    """The body of the Beta launch page with these ids under "## To tag"."""
+    return "\n# Beta launch\n\n## To tag\n\n" + "".join(f"- {x}\n" for x in ids)
+
+
+def format_cases(errors, c):
+    """The "## To tag" section and the note about what it still lists."""
+    refused = "\n## Refused\n- 2026-03-04 split: no.\n"
+    good = to_tag("topic:offers", "item:ACME-A1", "item:ACME-T2", "item:ACME-D3")
+    for name, body in (("plain", good), ("after Links and Refused", "\n# Beta launch\n\n## Links\n- y\n" + refused
+                        + "\n## To tag\n\n- topic:offers\n\n- item:ACME-A1\n\n")):
+        found = script.page_problems(page(_body=body))
+        if found:
+            errors.append(f"{c.label}To tag {name!r} is flagged: {found}")
+    bad = [("other line", to_tag("topic:offers") + "some text\n", "is not '- topic:"),
+           ("other kind", to_tag("decision:0007"), "is not '- topic:"),
+           ("bad slug", to_tag("topic:No Pe"), "is not '- topic:"), ("bad code", to_tag("item:ACME-X1"), "is not '- topic:"),
+           ("duplicate", to_tag("topic:offers", "topic:offers"), "is there twice"),
+           ("empty", "\n# Beta launch\n\n## To tag\n\n", "is empty"),
+           ("not last", to_tag("topic:offers") + refused, "is not the last one"),
+           ("twice", to_tag("topic:offers") + "\n## To tag\n- item:ACME-A1\n", "more than once")]
+    for name, body, fragment in bad:
+        found = script.page_problems(page(_body=body))
+        if not any(fragment in x for x in found):
+            errors.append(f"{c.label}To tag case {name!r}: expected {fragment!r}, got {found}")
+    note = 'note: 3 id(s) still listed under "## To tag": streams.py tag'
+    both = hq(**stream(_body=to_tag("topic:offers", "item:ACME-A1")),
+              **stream("hiring", events=diary("- none"), _body=to_tag("item:ACME-A2")),
+              **{"streams/README.md": index(open_=(row(), row("hiring")))})
+    c.check("To tag: one note", both, present=(note, "verdict: ok"))
+    c.check("To tag: no note without ids", hq(), absent=("To tag",))
+    c.check("To tag: a problem in the hq", hq(**stream(_body=to_tag("topic:offers") + "x\n")), want=("is not '- topic:",))
+
+
+def tag_hq(*ids, lines=(), today_page=None, **files):
+    """A hq whose Beta launch stream lists these ids."""
+    extra = {"updated": today_page} if today_page else {}
+    return hq(*lines, **dict(stream(_body=to_tag(*ids), **extra), **files))
+
+
+def tag_cases(errors, env, label):
+    """`tag` tags the cards, marks the items and keeps only what may be tagged later."""
+    minimum = script.minimum_version()
+    prefix = "[ceo-of-agents] app session"
+    offers = {"company/threads/offers.md": topic("Offers", "2026-03-06")}
+    plain = item(marker="")
+
+    def writer(tmp, files):
+        return Writer(errors, Path(tmp), env, label, files)
+
+    def said(name, out, *fragments):
+        if not all(x in out for x in fragments):
+            errors.append(f"{label}tag {name}: expected {fragments} in:\n{out}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        w = writer(tmp, tag_hq(
+            "topic:offers", "topic:gone", "item:ACME-A1", "item:ACME-A2", "item:ACME-A3", "item:ACME-A9", "item:ACME-A4",
+            "item:ACME-A5", "item:ACME-T1", lines=(
+                item(marker="; by engineering"),
+                item("ACME-A2", marker="", indent="  ") + " [escalate: holding]; history in company/log.md",
+                item("ACME-A3", text="approve, see company/scheduled/weekly-report.md", marker="; by cos"),
+                item("ACME-A4", marker="; stream hiring"), item("ACME-A5")),
+            **offers, **{"company/todo.md": todo(("- ACME-T1 [low]: Call (since 2026-03-02)",))},
+            **stream("hiring", events=diary("- none"), title="Hiring", _body="\n# Hiring\n"),
+            **{"streams/README.md": index(open_=(row(), row("hiring", "Hiring")))}))
+        out = w.ok("tag", "tag", "--terminal", present=("tagged: 1 card(s), 3 item(s); left: 0",))
+        said("messages", out, "dropped topic:gone: no readable topic card",
+             "dropped item:ACME-A3: the line belongs to a scheduled task",
+             "dropped item:ACME-A9: not open any more: note its outcome if the diary lacks it",
+             "dropped item:ACME-A4: already marked with another stream (stream hiring)",
+             "dropped item:ACME-A5: already marked with stream beta-launch")
+        w.expect("markers", "company/state.md", "(since 2026-03-02; by engineering; stream beta-launch)",
+                 "  - ACME-A2 [normal] {ok}: approve the listing (due 2026-03) (since 2026-03-02; stream beta-launch)"
+                 " [escalate: holding]; history in company/log.md", "(since 2026-03-02; by cos)", "; stream hiring)")
+        w.expect("todo marker", "company/todo.md", "(since 2026-03-02; stream beta-launch)")
+        w.expect("card", "company/threads/offers.md", "streams: [beta-launch]", "updated: 2026-03-06")
+        w.expect("section gone", "streams/beta-launch/stream.md", f"updated: {TODAY}", "line_as_of: 2026-03-04",
+                 "# Beta launch\n", absent=("To tag", "item:"))
+        before = snapshot(w.root)
+        code, out = w.cli("tag", "--terminal")
+        if code != 0 or out != "nothing to tag\n" or snapshot(w.root) != before:
+            errors.append(f"{label}tag second run: exit {code}:\n{out}")
+
+    below = minimum.split(".")
+    below = ".".join(below[:-1] + [str(int(below[-1]) - 1)]) if int(below[-1]) else f"{int(below[0]) - 1}.99.99"
+    for name, args, reason in (("neither", (), "pass --app-line or --terminal"),
+                               ("old app", ("--app-line", f"{prefix} (app {below}): x"), "update the app first")):
+        with tempfile.TemporaryDirectory() as tmp:
+            w = writer(tmp, tag_hq("topic:offers", "item:ACME-A1", lines=(plain,), today_page="2026-03-20", **offers))
+            out = w.ok(f"tag {name}", "tag", *args, present=("tagged: 1 card(s), 0 item(s); left: 1",))
+            said(name, out, "kept item:ACME-A1 listed for beta-launch: ", reason)
+            w.expect("kept", "streams/beta-launch/stream.md", "## To tag\n\n- item:ACME-A1\n", "updated: 2026-03-20",
+                     absent=("topic:offers",))
+            w.expect("unmarked", "company/state.md", plain, absent=("stream ",))
+            w.expect("card", "company/threads/offers.md", "streams: [beta-launch]")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = writer(tmp, tag_hq("item:ACME-A1", lines=(item(marker="; stream gone"),)))
+        code, out = w.cli("tag", "--terminal")
+        if code != 0 or "already marked with another stream (stream gone)" not in out:
+            errors.append(f"{label}tag unknown marker: exit {code}:\n{out}")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = writer(tmp, tag_hq("item:ACME-A1", lines=(plain,)))
+        w.ok("tag app at the minimum", "tag", "--app-line", f"{prefix} (app {minimum}): x",
+             present=("tagged: 0 card(s), 1 item(s); left: 0",))
+        w.refused("both options", "tag", "--terminal", "--app-line", "x")
+        w.refused("unknown slug", "tag", "nope", "--terminal", fragment="no readable stream")
+        w.refused("bad slug", "tag", "../x", "--terminal", fragment="valid stream slug")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = writer(tmp, tag_hq("item:ACME-A1", "note", lines=(plain,)))
+        w.refused("malformed section", "tag", "--terminal", fragment="is not '- topic:")
+
+    # The budget of company/state.md, in bytes: the second marker does not fit, a later one in todo.md does.
+    wide = item(text="\u00e9" * 100, marker="")
+    short = item("ACME-A2", marker="")
+    base = state(wide, short)
+    room = len("; stream beta-launch".encode())
+    pad = script.STATE_MAX - len(base.encode()) - room - 5
+    padded = base + "\n## Notes\n" + "x" * (pad - len("\n## Notes\n") - 1) + "\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        w = writer(tmp, tag_hq("item:ACME-A1", "item:ACME-A2", "item:ACME-T1", **{
+            "company/state.md": padded, "company/todo.md": todo(("- ACME-T1 [low]: Call (since 2026-03-02)",))}))
+        out = w.ok("tag budget", "tag", "--terminal", present=("tagged: 0 card(s), 2 item(s); left: 1",))
+        said("budget", out, "kept item:ACME-A2 listed for beta-launch: company/state.md would be over 8192 bytes")
+        w.expect("first fits", "company/state.md", "(since 2026-03-02; stream beta-launch)")
+        w.expect("left", "streams/beta-launch/stream.md", "- item:ACME-A2", absent=("item:ACME-A1", "item:ACME-T1"))
+        if len(w.read("company/state.md").encode()) > script.STATE_MAX:
+            errors.append(f"{label}tag budget: state.md is over its budget")
+    with tempfile.TemporaryDirectory() as tmp:
+        long = item(text="x" * 225, marker="")
+        w = writer(tmp, tag_hq("item:ACME-A1", "item:ACME-A2", lines=(long, "- ACME-A2 [low] {do}: no marker")))
+        out = w.ok("tag too long", "tag", "--terminal", present=("left: 2",))
+        said("too long", out, "does not fit in 300 characters", "no since marker")
+
+    # One slug or all, a closed stream and a merged one.
+    files = dict(tag_hq("topic:offers", lines=(plain, item("ACME-A2", marker="")), **offers),
+                 **stream("hiring", events=diary("- none"), title="Hiring", _body="\n# Hiring\n\n## To tag\n- item:ACME-A2\n"),
+                 **stream("old", events=diary("- none"), title="Old", status="closed", closed="2026-03-04",
+                          merged_into="hiring", _body="\n# Old\n"))
+    files["streams/README.md"] = index(open_=(row(), row("hiring", "Hiring")), closed=(closed_row("old", "Old"),))
+    with tempfile.TemporaryDirectory() as tmp:
+        w = writer(tmp, files)
+        w.ok("tag one merged slug", "tag", "old", "--terminal", present=("tagged: 0 card(s), 1 item(s); left: 0",))
+        w.expect("target's item", "company/state.md", "ACME-A2 [normal] {ok}: approve the listing (due 2026-03) "
+                 "(since 2026-03-02; stream hiring)")
+        w.expect("other untouched", "streams/beta-launch/stream.md", "- topic:offers")
+        w.ok("tag the rest", "tag", present=("tagged: 1 card(s), 0 item(s); left: 0",))
+    with tempfile.TemporaryDirectory() as tmp:
+        w = writer(tmp, dict(tag_hq("topic:offers", "item:ACME-A1", lines=(plain,), **offers),
+                             **stream(status="closed", closed="2026-03-04", _body=to_tag("topic:offers", "item:ACME-A1")),
+                             **{"streams/README.md": index(open_=("- none",), closed=(closed_row(),))}))
+        out = w.ok("tag a closed stream", "tag", "--terminal", present=("tagged: 1 card(s), 0 item(s); left: 0",))
+        said("closed", out, "dropped item:ACME-A1: stream beta-launch is closed, no new marker")
+        w.expect("no marker", "company/state.md", plain)
+
+
+def listed_cases(errors, env, label):
+    """Listed cards and items count as filed; merge carries the list, split leaves it."""
+    cards = {f"company/threads/{n}.md": topic(f"{n.title()} card", "2026-03-06") for n in ("offers", "free", "moved")}
+    items = (item(marker=""), item("ACME-A2"), item("ACME-A3", marker=""))
+    base = tag_hq("topic:offers", "item:ACME-A1", "item:ACME-A2", lines=items, **cards)
+    with tempfile.TemporaryDirectory() as tmp:
+        w = Writer(errors, Path(tmp), env, label, base)
+        for name, args, present, absent in (
+                ("list", ("list",), ("topic:free", "item:ACME-A3"), ("topic:offers", "item:ACME-A1", "item:ACME-A2")),
+                ("list events", ("list", "--events", "beta-launch"),
+                 ("topic:free", "topic:offers", "item:ACME-A1", "item:ACME-A2", "item:ACME-A3"), ()),
+                ("group", ("group",), ("topic:free", "open items: 2\n"), ("topic:offers",))):
+            code, out = w.cli(*args)
+            if code != 0 or not all(x in out for x in present) or any(x in out for x in absent):
+                errors.append(f"{label}writer {name} of listed ids: exit {code}:\n{out}")
+
+    other = stream("hiring", events=diary("- none"), title="Hiring",
+                   _body="\n# Hiring\n\n## To tag\n\n- topic:free\n- item:ACME-A1\n")
+    tagged = {"company/threads/moved.md": topic("Moved card", "2026-03-06", "streams: [hiring]\n")}
+    files = dict(tag_hq("topic:free", "topic:moved", "topic:offers", "item:ACME-A1", "item:ACME-A3", lines=items, **cards),
+                 **other, **{"streams/README.md": index(open_=(row(), row("hiring", "Hiring")))})
+    files.update(tagged)
+    with tempfile.TemporaryDirectory() as tmp:
+        w = Writer(errors, Path(tmp), env, label, files)
+        w.ok("merge with lists", "merge", "beta-launch", "--into", "hiring", "--text", "You joined the two.")
+        w.expect("carried", "streams/hiring/stream.md",
+                 "## To tag\n\n- topic:free\n- item:ACME-A1\n- topic:offers\n- item:ACME-A3\n", absent=("topic:moved",))
+        w.expect("removed", "streams/beta-launch/stream.md", "merged_into: hiring", absent=("To tag",))
+
+    files = tag_hq("topic:moved", "topic:offers", "item:ACME-A1", "item:ACME-A2", "item:ACME-A9", lines=items, **cards)
+    split = proposal("Store page", facts=["topic:moved"], split_from="beta-launch", split_text="The page started.",
+                     split_text_from="You split the store page out.")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = Writer(errors, Path(tmp), env, label, files)
+        out = w.ok("split with a list", "open", "--from", "-", text=as_json(split))
+        left = [x for x in out.splitlines() if x.startswith("still on beta-launch: ")]
+        want = [f"still on beta-launch: item {x}" for x in
+                ("ACME-A1 approve the listing", "ACME-A2 approve the listing", "ACME-A9")]
+        want.append("still on beta-launch: topic company/threads/offers.md Offers card")
+        if left != want:
+            errors.append(f"{label}writer split leftovers of a list: {left}")
+        w.expect("list kept", "streams/beta-launch/stream.md",
+                 "## To tag\n\n- topic:offers\n- item:ACME-A1\n", absent=("topic:moved",))
+        w.expect("card tagged", "company/threads/moved.md", "streams: [store-page]")
+
+    with tempfile.TemporaryDirectory() as tmp:  # a new Refused section goes before To tag; close and reopen keep it
+        w = Writer(errors, Path(tmp), env, label, tag_hq("topic:offers", **cards))
+        section = "## To tag\n\n- topic:offers\n"
+        w.ok("refuse with a list", "refuse", "split", "beta-launch", "--words", "one subject")
+        w.expect("Refused first", "streams/beta-launch/stream.md",
+                 f"## Refused\n- {TODAY} split: one subject\n\n{section}")
+        w.ok("close with a list", "close", "beta-launch", "--text", "You closed it.")
+        w.ok("reopen with a list", "reopen", "beta-launch", "--text", "You reopened it.")
+        w.expect("list untouched", "streams/beta-launch/stream.md", section)
+
+
 def split_left_cases(errors, env, label):
     """A split prints what still names the old stream."""
     files = hq(item(), item("ACME-A2", marker=""),
@@ -1136,6 +1355,14 @@ def instruction_cases(errors, env, label):
         text = " ".join(out.split())
         bound = script.OUT_BASE + 2 * script.OUT_PER_FACT
         for want in (f"Keep the answer under {bound} tokens.", "Read all the titles before you propose",
+                     "Each text is on one line and within its limit",
+                     f"1 to {script.TITLE_WORDS} words, at most {script.TITLE_MAX} characters",
+                     f"two joined by \"and\", at most {script.QUESTION_MAX} characters",
+                     f"what belongs and what does not, at most {script.ABOUT_MAX} characters",
+                     f"today's answer to the question, at most {script.LINE_MAX} characters",
+                     f"keywords: 1 to {script.KEYWORDS_MAX}, each at most {script.KEYWORD_MAX} characters, with no commas",
+                     f"done_when: at most {script.DONE_WHEN_MAX} characters",
+                     f"split_text and split_text_from: at most {script.EVENT_TEXT_MAX} characters each",
                      "Same end, same stream", "at least 5 facts on at least 2 different days",
                      "Never add one to fill a list; none is a valid answer", "by number of facts", "similar_to",
                      "Never a stream for the upkeep of the org itself", "unless that is what the org makes",
@@ -1368,6 +1595,7 @@ def main():
             script.threads.yaml = mode
             cases = Cases(errors, env, label)
             static_cases(errors, cases)
+            format_cases(errors, cases)
             closing_cases(errors, cases)
             lifecycle_cases(errors, cases)
             due_cases(errors, cases)

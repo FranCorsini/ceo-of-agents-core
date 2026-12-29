@@ -23,6 +23,9 @@ Reads streams/ and checks it against schemas/stream.md:
 - a decision record with "- Stream: <slug>" names an existing stream and some
   diary points to the record ("- Stream: none" is valid);
 - a topic card names only existing streams;
+- "## To tag", when a page has it, is its last section, not empty, and holds one
+  "- topic:<slug>" or "- item:<code>" per line, each once; ids still listed
+  there are counted in one note;
 - a line checked before the last update of a topic card linked to its open
   stream is a warning;
 - an index over its size cap is a warning.
@@ -49,7 +52,8 @@ With --app-line, prints one line and exits 0: whether markers may be written in
 the session with that line (empty: a terminal session). The minimum app version
 is read from schemas/stream.md, "App version guard", the only place that holds it.
 
-The constants below must match the "Limits" table of schemas/stream.md;
+The constants below must match the "Limits" table of schemas/stream.md, and
+STATE_MAX the budget of company/state.md in schemas/boot-set.md;
 scripts/ci/check_streams.py keeps them in sync and tests the rules.
 """
 import datetime as dt
@@ -105,11 +109,14 @@ FIT_EVERY = 10
 FIT_LAST = 10
 CATCH_UP = 15
 FIT_MISFITS = 4
+STATE_MAX = 8192  # bytes of company/state.md, schemas/boot-set.md
 
 EVENT_RE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) (" + "|".join(KINDS) + r"): (.+?)(?: \(see ([^\s()]+)\))?$")
 OPEN_LINE_RE = re.compile(r"^- \[(.+?)\]\(([A-Za-z0-9_-]+)/stream\.md\): ([^|]+) \| ([^|]+) \| ([^|]+)$")
 CLOSED_LINE_RE = re.compile(r"^- \[(.+?)\]\(([A-Za-z0-9_-]+)/stream\.md\)$")
 REFUSED_RE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) (?:merge with (\S+)|split|reopen): \S.*$")
+TAG_ID_RE = re.compile(r"^- (topic:" + SLUG_RE.pattern[1:-1] + r"|item:[A-Za-z0-9]+-[ADT]\d+)$")
+EMPTY_TO_TAG = "the To tag section is empty: remove its heading"
 INDEX_REFUSED_RE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) open: (\S.*)$")
 LAST_RE = re.compile(r"^Last proposals: (none|\d{4}-\d{2}-\d{2})$")
 ITEM_RE = re.compile(r"^(?:  )?- ([A-Za-z0-9]+-[ADT]\d+)\b")
@@ -231,6 +238,7 @@ def page_problems(text):
     if "merged_into" in front and front.get("status") != "closed":
         out.append("merged_into is only for a closed stream")
     out.extend(refused_problems(body))
+    out.extend(to_tag_problems(body))
     heading = re.search(r"^# (.+?)\s*$", body, re.M)
     if heading is None:
         out.append("no H1 with the title")
@@ -263,6 +271,52 @@ def refused_matches(body):
         return []
     lines = re.split(r"^## ", section[1], maxsplit=1, flags=re.M)[0].splitlines()
     return [m for m in (REFUSED_RE.match(line.rstrip()) for line in lines) if m]
+
+
+def is_to_tag(line):
+    return line.startswith("## ") and line[3:].strip() == "To tag"
+
+
+def to_tag_sections(body):
+    """The lines of each "## To tag" section of a page, and whether another section follows one."""
+    sections, inside, followed = [], False, False
+    for line in body.splitlines():
+        if line.startswith("## "):
+            inside = is_to_tag(line)
+            if inside:
+                sections.append([])
+            elif sections:
+                followed = True
+        elif inside and line.strip():
+            sections[-1].append(line.rstrip())
+    return sections, followed
+
+
+def to_tag_ids(body):
+    """The well-formed ids listed under "## To tag", once each, in order."""
+    lines = [x for section in to_tag_sections(body)[0] for x in section]
+    return list(dict.fromkeys(m.group(1) for m in map(TAG_ID_RE.match, lines) if m))
+
+
+def to_tag_problems(body):
+    """Problems of the "## To tag" section of a page."""
+    sections, followed = to_tag_sections(body)
+    if not sections:
+        return []
+    out = ["the To tag section appears more than once"] if len(sections) > 1 else []
+    if followed:
+        out.append("the To tag section is not the last one")
+    seen = set()
+    for section in sections:
+        if not section:
+            out.append(EMPTY_TO_TAG)
+        for line in section:
+            if not TAG_ID_RE.match(line):
+                out.append(f"To tag line {line!r} is not '- topic:<slug>' or '- item:<code>'")
+            elif line in seen:
+                out.append(f"To tag line {line!r} is there twice")
+            seen.add(line)
+    return out
 
 
 def keywords_of(front):
@@ -496,7 +550,7 @@ def duplicate_problems(streams):
 
 
 def check_streams_dir(root):
-    """(streams, problems, warnings); streams: {slug: {status, merged_into, split_from, line_as_of, events}}."""
+    """(streams, problems, warnings); streams: {slug: {status, merged_into, split_from, line_as_of, events, to_tag}}."""
     folder = root / "streams"
     streams, pages, problems, warnings, refused = {}, {}, [], [], {}
     if not folder.is_dir():
@@ -505,7 +559,7 @@ def check_streams_dir(root):
         if not path.is_dir() or path.name.startswith(".") or not any(path.iterdir()):  # git keeps no empty folder
             continue
         slug, where = path.name, f"streams/{path.name}"
-        streams[slug] = {"status": None, "merged_into": None, "split_from": None, "line_as_of": None, "events": []}
+        streams[slug] = {"status": None, "merged_into": None, "split_from": None, "line_as_of": None, "events": [], "to_tag": []}
         pages[slug] = None
         if not SLUG_RE.match(slug) or slug == "none":
             problems.append(f"{where}: the folder name is not a valid slug")
@@ -524,6 +578,7 @@ def check_streams_dir(root):
                     if isinstance(value, str) and SLUG_RE.match(value):
                         streams[slug][field] = value
                 refused[slug] = [m.group(2) for m in refused_matches(body) if m.group(2)]
+                streams[slug]["to_tag"] = to_tag_ids(body)
                 line_as_of = streams[slug]["line_as_of"] = parse_date(front.get("line_as_of"))
                 pages[slug] = (front.get("title"), front.get("status"), front.get("question"), front.get("about"),
                                keywords_of(front))
@@ -584,6 +639,28 @@ def part_slug(part):
 
 
 ITEM_FILES = ("company/state.md", "company/todo.md")
+
+
+def filed_items(streams, texts):
+    """{item: slugs}: the open items that carry the marker of an existing stream or
+    are listed under its "## To tag", merged streams followed. texts holds (path,
+    text) of the item files; an item is its code, else (path, line)."""
+    found, still_open = {}, set()
+    for rel, text in texts:
+        for item in parse_items(text):
+            if item["section"] != "open":
+                continue
+            key = item["code"] or (rel, item["line"])
+            still_open.add(key)
+            for slug in filter(None, map(part_slug, item["parts"])):
+                if slug in streams:
+                    found.setdefault(key, set()).add(resolve(streams, slug))
+    for slug, info in streams.items():
+        for ident in info["to_tag"]:
+            kind, _, value = ident.partition(":")
+            if kind == "item" and value in still_open:
+                found.setdefault(value, set()).add(resolve(streams, slug))
+    return found
 
 
 def marker_problems(root, streams):
@@ -803,14 +880,15 @@ def base_problems(root, ref, streams):
 
 # The weekly group
 
-def card_filed(front, streams):
-    """A topic card tagged with an existing stream is filed."""
-    return any(str(slug) in streams for slug in list_value(front.get("streams")) or [])
+def card_filed(name, front, streams):
+    """A topic card tagged with an existing stream, or listed under its "## To tag", is filed."""
+    return (any(str(slug) in streams for slug in list_value(front.get("streams")) or [])
+            or any(f"topic:{name}" in info["to_tag"] for info in streams.values()))
 
 
 def unfiled_facts(root, streams, today):
     """(date, id, title) of the last UNFILED_DAYS days with no stream, newest first:
-    records that name none and that no diary points to, topic cards tagged with no existing stream."""
+    records that name none and that no diary points to, topic cards no existing stream files."""
     since = today - dt.timedelta(days=UNFILED_DAYS)
     pointed = pointed_paths(streams)
     facts = []
@@ -826,7 +904,7 @@ def unfiled_facts(root, streams, today):
         if path.name == "README.md":
             continue
         front, _ = split_card(read(path))
-        if front and not card_filed(front, streams):
+        if front and not card_filed(path.stem, front, streams):
             facts.append((parse_date(front.get("updated")), f"topic:{path.stem}", str(front.get("title") or path.stem)))
     return sorted((f for f in facts if f[0] and since <= f[0] <= today), reverse=True)
 
@@ -862,6 +940,9 @@ def check_hq(root, ref, today=None):
         notes.extend(noted)
     if not (root / "streams").is_dir() and not named and not problems:
         notes.append("no streams/: nothing to check")
+    listed = sum(len(info["to_tag"]) for info in streams.values())
+    if listed:
+        notes.append(f'{listed} id(s) still listed under "## To tag": streams.py tag')
     due = due_note(root, streams, today)
     if due:
         notes.append(due)

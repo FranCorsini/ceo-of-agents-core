@@ -89,13 +89,26 @@ updated: 2026-03-04
 
 Text fields are one line; dates are `YYYY-MM-DD`; limits are maximums. `title`, `question`, `about` and `keywords` never contain `|`. `question` and `about` change only with the CEO's OK. `merged_into` and `split_from` name another existing stream; `merged_into` never loops. Quote a value that contains `: ` or starts with a special character.
 
-The body is the H1 with the title, then an optional `## Links`, then an optional `## Refused`:
+The body is the H1 with the title, then an optional `## Links`, then an optional `## Refused`, then an optional `## To tag`. `## Refused` holds:
 
 ```
 - YYYY-MM-DD merge with <slug>: <words>
 - YYYY-MM-DD split: <words>
 - YYYY-MM-DD reopen: <words>
 ```
+
+`## To tag`, when present, is the last section:
+
+```
+## To tag
+
+- topic:<card slug>
+- item:<code>
+```
+
+One id per line, the same ids as `streams.py list`, no duplicates. Blank lines are ignored by readers. An empty section is not valid: remove the heading with its last line. A front end writes it when it creates a stream, listing the topic cards and open items of the proposal (decisions still become events). A reader shows those cards and items as part of the stream until they are tagged. It is not a state of the stream.
+
+`streams.py tag [<slug>] [--app-line "<session line>" | --terminal]` adds the slug to each listed card and the marker to each listed item, then drops the line. It drops, with a message, what can never be tagged: a missing card, an item no longer open, already marked or on a scheduled task's line, a new marker for a closed stream. An item stays listed, and is printed with the reason, when neither option is given, when the app version guard says no, or when the marker does not fit its line or the budget of `company/state.md`.
 
 ## `events.md`
 
@@ -192,7 +205,7 @@ Facts filed elsewhere that fit better move to it.
 **The one-off calculation** proposes the streams of an existing history:
 
 - `streams.py list --estimate` prints the number of parts and facts and the rough input and output tokens, so an estimate can be shown before the start.
-- `streams.py list` prints the instructions, the existing streams, the refused subjects and the facts. A topic card already tagged with an existing stream is no fact, except those of the `--events <slug>` stream. A history over `LIST_MAX` is read in parts by period, oldest first: `list` prints part 1 and says `part 1 of N`; `list --part K --found <file>` prints part K with the subjects found so far and their fact ids, and asks for the whole updated list. No fact is left out.
+- `streams.py list` prints the instructions, the existing streams, the refused subjects and the facts. A topic card tagged with an existing stream, or listed under its `## To tag`, is no fact, nor is an open item listed there or carrying its marker; those of the `--events <slug>` stream are. A history over `LIST_MAX` is read in parts by period, oldest first: `list` prints part 1 and says `part 1 of N`; `list --part K --found <file>` prints part K with the subjects found so far and their fact ids, and asks for the whole updated list. No fact is left out.
 - The answer is JSON, `{"proposals": [...]}`, of at most `OUT_BASE` plus `OUT_PER_FACT` tokens per fact read. There is no fixed number: every subject that passes the opening rule, "Same end, same stream" and the exclusions is proposed, none is added to fill a list, and `[]` is valid.
 - `streams.py open --from <file> --show` prints them, numbered by number of facts, and writes nothing. The CoS or a front end shows `SHOWN_FIRST` first, then "Show {n} more".
 - `streams.py open --from <file> [--pick 1,3]` creates the ticked ones, any number of them; the numbers are those of the full list. A topic card gives no event: `open` only adds the slug to its `streams` (in a split, in place of the old one), so a new diary may be `- none`. The room rule does not apply to what the CEO ticks in this first choice. Subjects not ticked are not created; the CEO can ask for them in chat later.
@@ -222,8 +235,8 @@ Only with the CEO's OK, only by the CoS, one commit each.
 
 Commands:
 
-- `streams.py merge <a> --into <b> --text T [--about A] [--question Q]`: A's events, items and topic cards move to B, keywords join, A is closed with `merged_into: <b>`. Records keep naming A: every reader resolves it, also in a leftover marker or card.
-- `streams.py open` with `split_from`, `split_text` (new diary) and `split_text_from` (old one): a new stream with the moved events. Then confirm both `question` and `about`. `open` prints `still on <old>: ...` for each topic card and open item that still names the old stream: the CoS moves those that belong to the new one, in the same commit.
+- `streams.py merge <a> --into <b> --text T [--about A] [--question Q]`: A's events, items, topic cards and `## To tag` list move to B, keywords join, A is closed with `merged_into: <b>`. Records keep naming A: every reader resolves it, also in a leftover marker or card.
+- `streams.py open` with `split_from`, `split_text` (new diary) and `split_text_from` (old one): a new stream with the moved events. Then confirm both `question` and `about`. `open` prints `still on <old>: ...` for each topic card and open item that still names the old stream: the CoS moves those that belong to the new one, in the same commit. The `## To tag` list stays on the old stream, except a topic the proposal names, which is tagged with the new slug.
 
 A family is the streams connected by `merged_into` or `split_from`. Every event stays in exactly one diary.
 
@@ -233,10 +246,10 @@ Pass text to `streams.py` in single quotes, a `'` inside written `'\''`, never i
 
 Chat is the normal way to open, close and ask; a front end need not show streams or write any. One that does writes only on an explicit action of the CEO, which is the OK, and may make exactly two writes:
 
-- **Create.** It may offer proposed streams with title and `line` (and `question`, since this is a proposal), `SHOWN_FIRST` first. For each ticked one only, it writes `stream.md` (`status: open`), `events.md` and its line under `## Open`. Only when `streams/README.md` exists, never over an existing folder, following this schema: events only for things that happened, each dated that day, with references that exist; `- none` if none. A topic card gives no event.
+- **Create.** It may offer proposed streams with title and `line` (and `question`, since this is a proposal), `SHOWN_FIRST` first. For each ticked one only, it writes `stream.md` (`status: open`), `events.md` and its line under `## Open`. The topic cards and open items of the proposal go under `## To tag` in `stream.md`. Only when `streams/README.md` exists, never over an existing folder, following this schema: events only for things that happened, each dated that day, with references that exist; `- none` if none. A topic card gives no event.
 - **Close.** Exactly the changes of a close in "Closing and reopening", keeping the `line`.
 
-It writes nothing else: it never reopens, and makes no merge, split, marker, item, card, record or delete. If the index does not follow this format, it leaves it alone. It never commits: the CoS does, after the check. Unticked proposals leave no trace.
+It writes nothing else: it never reopens, and makes no merge, split, marker, item, card, record or delete. If the index does not follow this format, it leaves it alone. It never commits: the CoS does, after the check. Saving those writes, the CoS has a worker run `streams.py tag --app-line '<session line>'` (or `--terminal`), and rewrite the text of a front end's close event in the language of CEO-facing lines (`schemas/state.md`) when it differs. Unticked proposals leave no trace.
 
 ## Other files that name a stream
 
@@ -248,9 +261,9 @@ It writes nothing else: it never reopens, and makes no merge, split, marker, ite
 
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-streams.py"` from the hq root, before a commit that touches `streams/`, adds or removes a marked item, or records a decision. Every writing command of `streams.py` runs it. It compares with the last commit (`--base <ref>`) and prints:
 
-- `problem:` a file or name that breaks this schema; an event in two diaries of a family; a family that lost more event lines than it gained; a stream part on a scheduled task's line; a marked item closed with no new event line in its family (a moved line is not new);
+- `problem:` a file or name that breaks this schema; an event in two diaries of a family; a family that lost more event lines than it gained; a stream part on a scheduled task's line; under `## To tag`, a line that is not `- topic:<slug>` or `- item:<code>`, a duplicate, an empty section, one that is not last or appears twice; a marked item closed with no new event line in its family (a moved line is not new);
 - `warning:` a new record with no `Stream` line; an open stream whose `line_as_of` is older than the `updated` of a topic card linked to it; an index over `INDEX_MAX`;
-- `note:` how many new outcomes belong to no stream; a proposal group is due (`Last proposals` is `PROPOSAL_DAYS` old, or `none` with a stream or an unfiled fact).
+- `note:` how many ids are still listed under `## To tag` (run `streams.py tag`); how many new outcomes belong to no stream; a proposal group is due (`Last proposals` is `PROPOSAL_DAYS` old, or `none` with a stream or an unfiled fact).
 
 It never blocks. Fix the problems in the same commit.
 
