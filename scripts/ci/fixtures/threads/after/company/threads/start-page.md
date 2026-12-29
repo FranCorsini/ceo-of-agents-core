@@ -17,4 +17,4 @@ We are redoing the start page with the new brand.
 The new layout is drawn. Waiting for your OK on the store copy (ACME-A12).
 
 ## Links
-- initiatives/start-page/status.md
+- departments/design-brand/2026-01-10-start-page.md

@@ -16,7 +16,7 @@ date: YYYY-MM-DD
 needs_ceo_decision: yes | no
 proposed_card: <one-line question, or none>
 title: <short plain title>   # optional
-initiative: <slug>   # only when the brief named an initiative
+stream: <slug>   # only when the brief named a stream
 hold: true   # optional, see below
 held_since: YYYY-MM-DD   # optional, with hold
 ---

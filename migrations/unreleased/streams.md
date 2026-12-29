@@ -1,0 +1,197 @@
+# Unreleased: streams replace initiatives
+
+Streams replace initiatives. A stream is a subject that goes on for weeks, with one question, a page saying today's answer to it and a diary of outcomes (`streams/<slug>/`), opened only with the CEO's OK and shown to the CEO by its title, a noun of 1 to 4 words, and today's answer. Its question is internal, for routing. There are now two concepts only, topic and stream. A hidden skill, `streams`, replaces `initiatives`.
+
+No schema version changes to existing files: `org/5`, `state/1`, `todo/1`, `thread/2` and `periods/1` stay. `stream/1` is new (`schemas/stream.md`). The new fields are optional (the `stream` part of a since marker, `streams` on a topic card, `stream` in a handoff), so the change is additive. Each decision record written from now on says `Stream: <slug>` or `Stream: none`; older records stay as they are and are not edited.
+
+Plain summary for the CEO: "The team can now follow the subjects that go on for weeks: ask in chat where you stand on one and get a short answer."
+
+A note already in `inbox/` with `initiative:` in its frontmatter is processed as usual.
+
+## Step 1: the streams index
+
+If `streams/README.md` is missing, copy `${CLAUDE_PLUGIN_ROOT}/templates/instance/streams/README.md` there. Never overwrite it. Done when the file exists.
+
+## Step 2: CLAUDE.md
+
+Each edit is done when its new text is present.
+
+The routing table row
+
+```
+| Work that will span several sessions or departments, or "X is done" | Use the `initiatives` skill. |
+```
+
+becomes
+
+```
+| "Where do I stand on X?", a subject that goes on for weeks, "X is over" | Use the `streams` skill. |
+```
+
+In "hq ownership", the text
+
+```
+rewrite a line of `company/state.md` (or an initiative's `status.md`) to the current fact
+```
+
+becomes
+
+```
+rewrite a line of `company/state.md` to the current fact
+```
+
+and, in the same line,
+
+```
+History goes to `company/log.md` (or the initiative's `log.md`).
+```
+
+becomes
+
+```
+History goes to `company/log.md`.
+```
+
+The whole bullet that starts "- Initiatives (`initiatives/`) are your own working memory" becomes
+
+```
+- Streams (`streams/`) are long-running subjects. When an item opens or closes, a decision is recorded or work arrives, name the stream it helps answer, or none, from `streams/README.md` only; note the outcome in its `events.md` in the same commit. Open one only with the CEO's OK (`streams` skill).
+```
+
+In "Where things are", the row
+
+```
+| Work across sessions or departments | `initiatives/` (index: `initiatives/README.md`) |
+```
+
+becomes
+
+```
+| Subjects that go on for weeks | `streams/` (index: `streams/README.md`) |
+```
+
+and the row
+
+```
+| History behind state and initiative pages | `company/log.md`, `initiatives/<slug>/log.md` |
+```
+
+becomes
+
+```
+| History behind state lines | `company/log.md` |
+```
+
+## Step 3: operating-model.md
+
+Each edit is done when its new text is present.
+
+In "Compaction", `` `inbox/`, `initiatives/`) `` becomes `` `inbox/`, `streams/`) ``.
+
+Add this section right before `## What lives where`:
+
+```
+## Streams
+
+A stream is a subject that goes on for weeks with one question, such as a launch. Ask in chat "where do I stand on X?" for today's answer, the last change and what waits on you. It opens one only with your OK; ask in chat to close it. A closed one reopens only with your OK. Outcomes are noted; items can name their stream. They live in `streams/` (`streams` skill).
+```
+
+In "What lives where", the row that starts `| Work that spans several sessions or departments |` becomes
+
+```
+| Subjects that go on for weeks | `streams/<slug>/` in hq: the page and its diary of outcomes |
+```
+
+In "Documents", the whole bullet that starts `- **Where they go.**` becomes
+
+```
+- **Where they go.** A department's work goes in `departments/<id>/`, also when it is part of a stream: an event of the stream links it. A document that belongs to no department goes in `streams/<slug>/`.
+```
+
+In the `- **Indexes.**` bullet, remove the last sentence, `` `initiatives/README.md` and each `status.md` are the CoS's. ``
+
+In the "Files with a format of their own" bullet, ``indexes, logs and `status.md`.`` becomes ``indexes, logs and the pages and diaries in `streams/`.``
+
+In "Plugin requirement", `` `product-repos`, `initiatives`, `close-org` `` becomes `` `product-repos`, `streams`, `close-org` ``.
+
+In "Skills available", the line `` - `initiatives`: open, update, close and archive an initiative folder. `` becomes
+
+```
+- `streams`: follow the subjects that go on: route, open, catch up, close.
+```
+
+## Step 4: inbox/README.md
+
+`initiative: <slug>   # only when the brief named an initiative` becomes `stream: <slug>   # only when the brief named a stream`. Done when the new line is present.
+
+## Step 5: department agent files
+
+In `.claude/agents/<agent>.md` of every department except those with `from_catalog: own`, replace the whole sentence that starts "For an initiative, write them in" and ends "in the handoff." with
+
+```
+When the brief names a stream, put `stream: <slug>` in the handoff.
+```
+
+Done when no such agent file holds the old sentence.
+
+## Step 6: the compaction hook
+
+Copy `${CLAUDE_PLUGIN_ROOT}/scripts/compact-memory.py` to `.claude/hooks/compact-memory.py` in the hq. Overwrite the existing copy: the plugin owns this file. If the hq has no such file (compaction hooks never installed), skip this step. Done when the two files are identical.
+
+## Step 7: the old initiatives index
+
+Only when `initiatives/README.md` exists. Put this line under its H1:
+
+```
+Streams replaced initiatives (`streams/README.md`): no new initiative is opened; the ones already open go on until they are closed (`streams` skill).
+```
+
+Done when that line is under the H1.
+
+In the same file, the text
+
+```
+The chief of staff opens, updates and closes initiatives;
+```
+
+becomes
+
+```
+The chief of staff updates and closes the ones already open;
+```
+
+Done when the old text is not there (if it never was, skip this edit). In this step, never move, delete or rewrite anything else in `initiatives/`.
+
+## Step 8: open initiatives
+
+Take each initiative whose `status.md` says `state: active` or `state: paused` and whose folder no `streams/*/events.md` references as `initiatives/<slug>/`. List them to the CEO, each with a proposed title (a noun of 1 to 4 words, never a question), `question` (the one question it answers) and `about` taken from its Goal, in the chat language and within the limits of `schemas/stream.md`, and ask which become streams: those that are a subject with one question. The OK also confirms the `question` and the `about`. A finished or one-off piece of work stays as it is.
+
+For each yes:
+
+- create the stream with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/streams.py" open`, or by hand to the schema: the confirmed `question` and `about`, the `line` from its State and Next step, `status: open` (for a paused one too), `opened` today, 1 to 8 `keywords` taken from its title and Goal, and its index line under `## Open`. With `open`, name each decision record in its Links as a fact `decision:NNNN`;
+- record one `fact` event dated today, "Followed until now as a piece of work with its own page." in the chat language, with `initiatives/<slug>/status.md` as its reference (`streams.py note`, `--line-unchanged`);
+- by hand only: add one `decision` event for each decision record in its Links, with the record's own date, keeping the diary newest first;
+- only then look in "Products and status" of `company/state.md` for the line that names the initiative or links its folder. None: do nothing. A line only about where the initiative stands: copy it verbatim to `company/log.md` (`schemas/log.md`) and remove it. A line that also holds something else (pending work, another subject, a number): copy it verbatim to the log and rewrite it so only the other content stays. When in doubt, keep the line and tell the CEO. Never touch "Waiting on the CEO".
+
+A no changes nothing: that initiative goes on as before until closed (`streams` skill). In this step, never move, delete or rewrite anything in `initiatives/`. No stream markers are written on items while the app version guard says so (`schemas/stream.md`, "App version guard").
+
+Done for an initiative when a diary references its folder. A second run asks only about those answered no, and another no changes nothing.
+
+## Step 9: lines of the state that a stream covers
+
+Only once streams exist. Propose to the CEO, as one list, each line of "Products and status" in `company/state.md` that a stream now covers. Say that `company/state.md` has a byte budget and that each stream marker on an item uses some of it. For each yes, copy the line verbatim to `company/log.md` (`schemas/log.md`) and remove it from `company/state.md`; rewrite instead, as in step 8, a line that also holds something else. A no changes nothing. Markers added to several items at once fit the budget (`schemas/stream.md`, "Stream marker on an item"). Done when every line the CEO accepted is in the log and gone from the state or rewritten.
+
+## Step 10: first streams (optional)
+
+Offer, in chat, to find the first streams of this hq (`streams` skill, "First streams"). Nothing is opened without the CEO's choice. Skip on a no.
+
+## Check after applying
+
+- `streams/README.md` exists, with the sections Open and Closed.
+- `CLAUDE.md`, `operating-model.md`, `inbox/README.md` and the department agent files hold the new text, and no `from_catalog: own` agent file changed.
+- `.claude/hooks/compact-memory.py`, when present, is identical to the plugin's `scripts/compact-memory.py`.
+- The migration moved and deleted nothing in `initiatives/`; only the two edits of step 7 to its `README.md` were made.
+- Each new stream has a page with a question, a diary and an index line, and every line removed from or rewritten in `company/state.md` is in `company/log.md` as it was.
+- No existing decision record changed.
+- `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check-streams.py"` from the hq root ends with a verdict of ok, or its findings are fixed or reported.
+- `sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-boot-set.sh"` from the hq root shows no new issue.

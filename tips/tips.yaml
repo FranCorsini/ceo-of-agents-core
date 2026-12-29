@@ -38,11 +38,11 @@ tips:
     phrase: "I have an idea: ..."
 
   - id: open-initiative
-    since: "0.12.0"
+    since: "0.51.1"
     when:
       chat: recurring-topic
-    text: "Work that spans several sessions is kept track of for you: say where it stands and {cos_name} remembers the state and next step."
-    phrase: "Keep track of ..."
+    text: "A subject that goes on for weeks can be followed for you. Ask {cos_name} any time where you stand on it."
+    phrase: "Follow this subject: ..."
 
   - id: own-todo
     since: "0.17.0"

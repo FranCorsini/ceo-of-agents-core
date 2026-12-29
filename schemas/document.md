@@ -1,6 +1,6 @@
 # Schema: lifecycle frontmatter of analyses and notes
 
-Analyses and notes in an hq (for example the dated files in `departments/<id>/`, `YYYY-MM-DD-<slug>.md`, and the documents of an initiative in `initiatives/<slug>/`) start with this frontmatter, so the CoS, the departments and the workers can tell what is current without reading every file. The generated `operating-model.md` carries the same block in its "Documents" section (the generated `CLAUDE.md` points to it), because departments do not read the plugin's schemas.
+Analyses and notes in an hq (for example the dated files in `departments/<id>/`, `YYYY-MM-DD-<slug>.md`, and the documents in a stream's folder) start with this frontmatter, so the CoS, the departments and the workers can tell what is current without reading every file. The generated `operating-model.md` carries the same block in its "Documents" section (the generated `CLAUDE.md` points to it), because departments do not read the plugin's schemas.
 
 ```yaml
 ---
@@ -29,12 +29,12 @@ superseded_by: departments/engineering/2026-02-01-audit.md   # only when status 
 
 ## Where documents go
 
-- Work for one department, done in one go: `departments/<id>/YYYY-MM-DD-<slug>.md`.
-- Work that spans several sessions or departments: the folder of its initiative, `initiatives/<slug>/YYYY-MM-DD-<dept-id>-<slug>.md` (see `schemas/initiative.md`). The brief names the initiative; the handoff carries `initiative: <slug>`.
+- A department's work: `departments/<id>/YYYY-MM-DD-<slug>.md`, also when it is part of a stream; an event of the stream links it (`schemas/stream.md`).
+- A document that belongs to no department: the folder of its stream, `streams/<slug>/YYYY-MM-DD-<slug>.md`.
 
 ## Folder indexes
 
-Every folder that holds documents has a `README.md` index: `departments/<id>/README.md`, `initiatives/README.md` (one line per initiative, format in `schemas/initiative.md`) and `initiatives/<slug>/README.md`. Agents read the index first and open only the documents they need.
+Every folder that holds documents has a `README.md` index, such as `departments/<id>/README.md`. A stream's folder has none: its events link its documents. Agents read the index first and open only the documents they need.
 
 One line per document or subfolder, newest first:
 
@@ -44,7 +44,7 @@ One line per document or subfolder, newest first:
 - [<subfolder>/](<subfolder>/): <what it holds, in one line>
 ```
 
-- Whoever adds, supersedes or archives a document updates the index of its folder in the same change: a department for its own folder and for the documents it writes into an initiative, the CoS for the rest.
+- Whoever adds, supersedes or archives a document updates the index of its folder in the same change: a department for its own folder, the CoS for the rest.
 - A superseded document keeps its line with ` (superseded)` until it is archived; an archived one leaves the index.
 - The charter, the folder's `status.md` and the index itself are not listed.
 - An empty index is the single line `- none`.
@@ -52,16 +52,16 @@ One line per document or subfolder, newest first:
 
 ## Archiving
 
-Archiving removes nothing from git, so it is an hq write, but the CEO approves what goes: the CoS proposes a list (the weekly brief's hygiene step, or the close of an initiative) and moves only the paths the CEO approves. When the CEO decides to remove a department, that decision also approves moving its folder here (the `departments` skill).
+Archiving removes nothing from git, so it is an hq write, but the CEO approves what goes: the CoS proposes a list (the weekly brief's hygiene step) and moves only the paths the CEO approves. When the CEO decides to remove a department, that decision also approves moving its folder here (the `departments` skill).
 
-1. For each approved path, create the parent folder under `archive/` and `git mv <path> archive/<path>`. An initiative moves as one folder: `initiatives/<slug>/` becomes `archive/initiatives/<slug>/`. So does a removed department: `departments/<id>/` becomes `archive/departments/<id>/`, or `archive/departments/<id>-<YYYY-MM-DD>/` (today's date) when a department with the same id was archived before. Before moving a folder, run `git status --short --ignored -- <path>`. If it lists files git does not track (`??` untracked, `!!` ignored), `git mv` of the whole folder would carry them along and they would stop being ignored: move the tracked files one by one instead (`git ls-files -- <path>`, then `git mv` each to the same place under `archive/`, creating folders as needed), leave the others where they are, and name them to the CEO.
-2. Set `status: archived` in the frontmatter of each moved document. A document with no frontmatter gets the block, with `as_of` set to the date of the last commit that touched it (`git log -1 --format=%cs -- <path>`, with the path it had before the move). In a moved folder, this means every Markdown document, subfolders included; files with a format of their own (see "Out of scope": a charter, an initiative's `status.md`, the `README.md` indexes) keep it, and files that are not Markdown move as they are.
-3. Indexes: remove the document's line from its folder's `README.md`. For an initiative, move its line in `initiatives/README.md` to `## Archived`, pointing to `../archive/initiatives/<slug>/status.md`. A removed department's `README.md` moves with its folder as it is; no other index lists department folders.
-4. Links: point the links in current files (`company/state.md`, `status.md` files, indexes, current documents) to the new path. Decision records and briefs stay as they are, because they are dated records; their old paths still resolve with `archive/` in front.
+1. For each approved path, create the parent folder under `archive/` and `git mv <path> archive/<path>`. A leftover `initiatives/<slug>/` folder (from before streams) moves as one folder, with the CEO's OK: it becomes `archive/initiatives/<slug>/`. So does a removed department: `departments/<id>/` becomes `archive/departments/<id>/`, or `archive/departments/<id>-<YYYY-MM-DD>/` (today's date) when a department with the same id was archived before. Before moving a folder, run `git status --short --ignored -- <path>`. If it lists files git does not track (`??` untracked, `!!` ignored), `git mv` of the whole folder would carry them along and they would stop being ignored: move the tracked files one by one instead (`git ls-files -- <path>`, then `git mv` each to the same place under `archive/`, creating folders as needed), leave the others where they are, and name them to the CEO.
+2. Set `status: archived` in the frontmatter of each moved document. A document with no frontmatter gets the block, with `as_of` set to the date of the last commit that touched it (`git log -1 --format=%cs -- <path>`, with the path it had before the move). In a moved folder, this means every Markdown document, subfolders included; files with a format of their own (see "Out of scope": a charter, a `stream.md` or `events.md`, an old `status.md`, the `README.md` indexes) keep it, and files that are not Markdown move as they are.
+3. Indexes: remove the document's line from its folder's `README.md`. For a leftover initiative folder, move its line in `initiatives/README.md` to `## Archived`, pointing to `../archive/initiatives/<slug>/status.md`. A removed department's `README.md` moves with its folder as it is; no other index lists department folders.
+4. Links: point the links in current files (`company/state.md`, `streams/*/events.md`, indexes, current documents) to the new path. Decision records and briefs stay as they are, because they are dated records; their old paths still resolve with `archive/` in front.
 5. Commit with notice, for example `chore: archive 4 documents (<ORG_ID>-A12)`, and remove the A item that carried the list, if there is one.
 
 ## Out of scope
 
-Files with a format of their own keep it and get no lifecycle frontmatter: decision records (`decisions/`, immutable, with their own status line), `company/` files (`state.md`, `decision-queue.md`, `vision.md`, `strategy.md`, briefs), charters, agent files, `inbox/` notes, folder indexes (`README.md`), an initiative's `status.md`, and logs (`company/log.md`, `initiatives/<slug>/log.md`; `schemas/log.md`).
+Files with a format of their own keep it and get no lifecycle frontmatter: decision records (`decisions/`, immutable, with their own status line), `company/` files (`state.md`, `decision-queue.md`, `vision.md`, `strategy.md`, briefs), charters, agent files, `inbox/` notes, folder indexes (`README.md`), a stream's `stream.md` and `events.md`, and logs (`company/log.md`; `schemas/log.md`).
 
 A document written before this schema existed has no frontmatter and is read as `current` with an unknown `as_of`; add the frontmatter when the document is next touched.

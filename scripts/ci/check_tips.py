@@ -27,7 +27,7 @@ LANG_RE = re.compile(r"^[a-z]{2}$")
 PLACEHOLDER_RE = re.compile(r"\{([^{}]*)\}")
 TIP_KEYS = {"id", "since", "pending", "depends_on", "when", "text", "phrase", "translations"}
 WHEN_KEYS = {"pending", "days_since_last_session", "days_since_last_brief", "hq_behind_plugin", "file_missing", "chat"}
-PLACEHOLDERS = {"codes", "decision_code", "cos_name", "department", "initiative", "repo"}
+PLACEHOLDERS = {"codes", "decision_code", "cos_name", "department", "repo"}
 KINDS = {"ok", "do", "decide"}
 SIGNALS = {"hesitant-question", "vague-request", "recurring-topic", "personal-todo", "outside-departments"}
 

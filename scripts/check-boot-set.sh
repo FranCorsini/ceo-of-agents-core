@@ -13,7 +13,8 @@
 # and, only when the optional company/todo.md exists (not part of the boot
 # set), its item lines that do not follow schemas/todo.md (children only in
 # Open, two spaces under a top-level item; a malformed due marker counts as
-# a line not in the format). A line without a due marker is valid. The last line is "verdict: ok" or
+# a line not in the format; an Open line may end its since marker with
+# "; stream <slug>", the slug at most 60 characters). A line without a due marker is valid. The last line is "verdict: ok" or
 # "verdict: N issue(s)". Changes nothing on disk and exits 0, except exit 2
 # when the argument is not a directory.
 #
@@ -30,12 +31,6 @@ company/decision-queue.md 10240
 accounts.local.yaml 2048
 TOTAL 40960'
 # BUDGETS END
-
-# Budget of one initiative page, initiatives/<slug>/status.md. Pages are not in
-# the boot set, but drift the same way, so their size and their lines over 300
-# characters are reported too ("Initiative pages" in schemas/boot-set.md; the CI
-# check keeps this number in sync).
-STATUS_BUDGET=4096
 
 dir=${1:-.}
 if [ ! -d "$dir" ]; then
@@ -82,56 +77,6 @@ else
   verdict=ok
 fi
 echo "whole boot set: $total bytes, budget $total_budget: $verdict"
-
-# Initiative pages: printed only when at least one exists, so an hq without
-# initiatives reads as before. Paths are shown relative to the hq.
-npages=0
-big=0
-long=0
-quotes=""
-for page in "$dir"/initiatives/*/status.md; do
-  [ -f "$page" ] || continue
-  npages=$((npages + 1))
-  name=${page#"$dir"/}
-  size=$(wc -c < "$page" | tr -d ' \t\n')
-  if [ "$size" -gt "$STATUS_BUDGET" ]; then
-    big=$((big + 1))
-    quotes="$quotes
-B   $name: $size bytes, over by $((size - STATUS_BUDGET)) bytes"
-  fi
-  # Characters, not bytes: the same count as for company/state.md below.
-  found=$(LC_ALL=C awk -v name="$name" '
-    function chars(s,   t) { t = s; gsub(/[\200-\277]/, "", t); return length(t) }
-    function first8(s,   n, a, i, out) {
-      n = split(s, a, /[ \t]+/); out = ""
-      for (i = 1; i <= n && i <= 8; i++) if (a[i] != "") out = out (out == "" ? "" : " ") a[i]
-      return cut(out)
-    }
-    # At most 80 characters; never splits a UTF-8 character.
-    function cut(s,   i, n, b) {
-      n = 0
-      for (i = 1; i <= length(s); i++) {
-        b = substr(s, i, 1)
-        if (b !~ /[\200-\277]/ && ++n > 77) return substr(s, 1, i - 1) "..."
-      }
-      return s
-    }
-    { sub(/\r$/, ""); c = chars($0); if (c > 300) print "L   " name " line " NR " (" c " characters): " first8($0) }' "$page")
-  if [ -n "$found" ]; then
-    long=$((long + $(printf '%s\n' "$found" | wc -l | tr -d ' \t\n')))
-    quotes="$quotes
-$found"
-  fi
-done
-if [ "$npages" -gt 0 ]; then
-  issues=$((issues + big + long))
-  echo "initiative pages over $STATUS_BUDGET bytes: $big"
-  printf '%s\n' "$quotes" | sed -n 's/^B //p' | sed -n '1,3p'
-  [ "$big" -gt 3 ] && echo "  and $((big - 3)) more"
-  echo "initiative page lines over 300 characters: $long"
-  printf '%s\n' "$quotes" | sed -n 's/^L //p' | sed -n '1,3p'
-  [ "$long" -gt 3 ] && echo "  and $((long - 3)) more"
-fi
 
 state="$dir/company/state.md"
 if [ ! -f "$state" ]; then
@@ -260,6 +205,11 @@ if [ -f "$todo" ]; then
       }
       return s
     }
+    # A slug is at most 60 characters. Measured, because awk here has no {n,m}.
+    function longslug(line) {
+      if (!match(line, /; stream [a-z0-9-]*\)$/)) return 0
+      return RLENGTH - length("; stream )") > 60
+    }
     BEGIN { item = "^- [A-Za-z0-9]+-T[0-9]+ \\[(high|normal|low)\\]: [^ ].* \\(" }
     # Same due marker rule as for the pending lines of company/state.md.
     function baddue(line,   y) {
@@ -277,11 +227,15 @@ if [ -f "$todo" ]; then
         next
       }
       date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\\)$"
+      # An Open line may name its stream inside the since marker:
+      # "(since YYYY-MM-DD; stream <slug>)", slug lowercase letters, digits and
+      # inner hyphens. A done line never carries it.
+      sdate = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9](; stream [a-z0-9]([a-z0-9-]*[a-z0-9])?)?\\)$"
       if (sect == "") next
       # A child: two spaces, only in Open, right under a top-level item.
       # Any other indented list line is a line not in the line format.
       if ($0 ~ /^[ \t]+- /) {
-        if (sect == "open" && top && $0 ~ /^  - / && substr($0, 3) ~ (item "since " date) && !baddue($0)) next
+        if (sect == "open" && top && $0 ~ /^  - / && substr($0, 3) ~ (item "since " sdate) && !baddue($0) && !longslug($0)) next
         n++
         if (n <= 3) print "Q   line " NR ": " first8($0)
         next
@@ -290,7 +244,7 @@ if [ -f "$todo" ]; then
       top = 0
       if ($0 == "- none") next
       if (sect == "open") top = 1
-      if (sect == "open" && $0 ~ (item "since " date) && !baddue($0)) next
+      if (sect == "open" && $0 ~ (item "since " sdate) && !baddue($0) && !longslug($0)) next
       if (sect == "done" && $0 ~ (item "done " date) && $0 !~ /\(due [^)]*\) \(done /) next
       n++
       if (n <= 3) print "Q   line " NR ": " first8($0)

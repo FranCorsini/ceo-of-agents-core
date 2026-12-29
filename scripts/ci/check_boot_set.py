@@ -5,9 +5,6 @@ Rules:
 - The budgets table in schemas/boot-set.md and the block between
   "# BUDGETS BEGIN" and "# BUDGETS END" in the script name the same files with
   the same byte budgets, and each row's KiB figure times 1024 equals its bytes.
-- The initiative page budget in schemas/boot-set.md ("at most N KiB per page
-  (B bytes") and STATUS_BUDGET in the script are the same number, and the
-  script reports pages over it and their long lines (nothing without pages).
 - The script behaves as documented on small fixture hqs (budgets, long lines in
   characters, pending line groups including parent and child items, missing
   files, exit codes, and the line format of the optional company/todo.md,
@@ -50,50 +47,6 @@ def script_budgets(errors):
     for match in re.finditer(r"([\w./-]+) (\d+)", block.group(1)):
         budgets[match.group(1)] = int(match.group(2))
     return budgets
-
-
-PAGE = re.compile(r"at most (\d+) KiB per page \(([\d,]+) bytes")
-
-
-def page_budgets(errors):
-    schema = PAGE.search(SCHEMA.read_text(encoding="utf-8"))
-    script = re.search(r"^STATUS_BUDGET=(\d+)$", SCRIPT.read_text(encoding="utf-8"), re.MULTILINE)
-    if not schema:
-        errors.append("schemas/boot-set.md: no initiative page budget (\"at most N KiB per page (B bytes\")")
-    if not script:
-        errors.append("scripts/check-boot-set.sh: no STATUS_BUDGET=<bytes> line")
-    if not schema or not script:
-        return
-    kib, raw = int(schema.group(1)), int(schema.group(2).replace(",", ""))
-    if kib * 1024 != raw:
-        errors.append(f"schemas/boot-set.md: initiative page budget {kib} KiB is not {raw} bytes")
-    if raw != int(script.group(1)):
-        errors.append(f"initiative page budget: schemas/boot-set.md has {raw}, scripts/check-boot-set.sh has {script.group(1)}")
-
-
-def pages(errors):
-    page = "---\ninitiative: beta\nstate: active\n---\n\n# Beta\n\n## State\nOn track.\n"
-    cases = [
-        ("no initiative pages", {"initiatives/README.md": "# Initiatives\n"}, ["verdict: ok"],
-         ["initiative pages", "initiative page lines"]),
-        ("small initiative page", {"initiatives/beta/status.md": page},
-         ["initiative pages over 4096 bytes: 0", "initiative page lines over 300 characters: 0", "verdict: ok"], []),
-        ("big initiative page", {"initiatives/beta/status.md": page + ("w" * 200 + "\n") * 25},
-         ["initiative pages over 4096 bytes: 1", "initiatives/beta/status.md: ", " bytes, over by ", "verdict: 1 issue(s)"], []),
-        ("long page lines", {"initiatives/beta/status.md": page + "é" * 301 + "\n" + "é" * 300 + "\n",
-                             "initiatives/gamma/status.md": page + ("x" * 400 + "\n") * 4},
-         ["initiative pages over 4096 bytes: 0", "initiative page lines over 300 characters: 5",
-          "initiatives/beta/status.md line 10 (301 characters)", "and 2 more", "verdict: 5 issue(s)"], []),
-    ]
-    for label, extra, present, absent in cases:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            build(root, hq(**extra))
-            got, out = run(root)
-        if got != 0:
-            errors.append(f"{label}: exit {got}, expected 0")
-        errors.extend(f"{label}: output lacks {n!r}" for n in present if n not in out)
-        errors.extend(f"{label}: output has {n!r}" for n in absent if n in out)
 
 
 def run(target):
@@ -257,6 +210,30 @@ def behaviour(errors):
         "\n  - ACME-T6 [low]: Check the export (due 2026-Q1) (since 2026-01-14)\n"
         "- ACME-T4 [normal]: Reply to the beta tester (due 2026-01) (since")}),
          ["company/todo.md lines not in the line format: 0", "verdict: ok"])
+    case("todo stream markers", hq(**{"company/todo.md": GOOD_TODO.replace(
+        "Status: waiting on Legal (since 2026-01-10)", "Status: waiting on Legal (since 2026-01-10; stream vendor-renewals)").replace(
+        "\n- ACME-T4 [normal]: Reply to the beta tester (since",
+        "\n  - ACME-T6 [low]: Check the export (due 2026-Q1) (since 2026-01-14; stream q1-beta)\n"
+        "- ACME-T4 [normal]: Reply to the beta tester (since")}),
+         ["company/todo.md lines not in the line format: 0", "verdict: ok"])
+    case("todo bad stream markers", hq(**{"company/todo.md": GOOD_TODO.replace(
+        "Status: waiting on Legal (since 2026-01-10)", "Status: waiting on Legal (since 2026-01-10; stream Vendor Renewals)").replace(
+        "Reply to the beta tester (since 2026-01-14)", "Reply to the beta tester (since 2026-01-14; stream -beta)").replace(
+        "(done 2026-01-12)", "(done 2026-01-12; stream domains)")}),
+         ["company/todo.md lines not in the line format: 3", "verdict: 3 issue(s)"])
+    slug60, slug61 = "a" * 60, "a" * 61
+    todo_slug = lambda slug: GOOD_TODO.replace(
+        "Status: waiting on Legal (since 2026-01-10)", f"Status: waiting on Legal (since 2026-01-10; stream {slug})").replace(
+        "\n- ACME-T4", f"\n  - ACME-T6 [low]: Check the export (since 2026-01-14; stream {slug})\n- ACME-T4")
+    case("todo stream slug of 60", hq(**{"company/todo.md": todo_slug(slug60)}),
+         ["company/todo.md lines not in the line format: 0", "verdict: ok"])
+    case("todo stream slug of 61", hq(**{"company/todo.md": todo_slug(slug61)}),
+         ["company/todo.md lines not in the line format: 2", "verdict: 2 issue(s)"])
+    case("pending stream markers", hq(state=pending(
+        "- ACME-A1 [high] {ok}: approve the listing (due 2026-01-16) (since 2026-01-14; stream launch)",
+        "- ACME-A2 [low] {do}: rename the folder (since 2026-01-14; by engineering; stream launch)",
+        "- ACME-D1 [normal] {decide}: pick a name (due 2026-Q1) (since 2026-01-10; stream launch; by cos)")),
+         ["pending lines not in the line format: 0", "pending lines with a malformed due marker: 0", "verdict: ok"])
     case("ordinary text with due in todo lines", hq(**{"company/todo.md": GOOD_TODO.replace(
         "Reply to the beta tester (since", "Reply; due sono due (due to the outage) (due 2026-01) (since").replace(
         "Renew the domain (done", "Renew the domain (due to the outage) early (done")}),
@@ -295,8 +272,6 @@ def main():
     if not schema:
         errors.append("schemas/boot-set.md: no budgets table rows found")
     behaviour(errors)
-    page_budgets(errors)
-    pages(errors)
     for error in errors:
         print(f"error: {error}")
     print(f"{len(schema)} budgets in the schema; {len(script)} in the script; {len(errors)} errors")

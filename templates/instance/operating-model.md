@@ -57,7 +57,7 @@ A new source to read also counts as widening a task. A task never uses connector
 
 ## Compaction
 
-When Claude Code compacts a session, the history becomes a model-written summary. Two hooks in `.claude/settings.json` keep the hq as the memory: before compaction, `.claude/hooks/compact-memory.py precompact` tells the summary to keep only the current ask, what is done and the next step, and to cite hq file paths (`company/state.md`, `company/decision-queue.md`, `decisions/`, `inbox/`, `initiatives/`) instead of paraphrasing them; after it, `compact-memory.py restore` adds the whole `company/state.md` from disk as context (capped at 32 KiB). `CLAUDE.md` is reloaded by Claude Code itself. If Python is missing or a file is unreadable, nothing is added and compaction goes on.
+When Claude Code compacts a session, the history becomes a model-written summary. Two hooks in `.claude/settings.json` keep the hq as the memory: before compaction, `.claude/hooks/compact-memory.py precompact` tells the summary to keep only the current ask, what is done and the next step, and to cite hq file paths (`company/state.md`, `company/decision-queue.md`, `decisions/`, `inbox/`, `streams/`) instead of paraphrasing them; after it, `compact-memory.py restore` adds the whole `company/state.md` from disk as context (capped at 32 KiB). `CLAUDE.md` is reloaded by Claude Code itself. If Python is missing or a file is unreadable, nothing is added and compaction goes on.
 
 ## How decisions flow
 
@@ -144,12 +144,16 @@ To go back to a topic, pick it in the app. The app sends the CoS a message that 
 
 Only the CoS marks topics; departments do not. The CoS warns you when a card grows past 400 words, when one session starts more than 3 new topics, or when more than 40 topics were started in one month. The card format is the plugin's `schemas/threads.md`.
 
+## Streams
+
+A stream is a subject that goes on for weeks with one question, such as a launch. Ask in chat "where do I stand on X?" for today's answer, the last change and what waits on you. It opens one only with your OK; ask in chat to close it. A closed one reopens only with your OK. Outcomes are noted; items can name their stream. They live in `streams/` (`streams` skill).
+
 ## What lives where
 
 | Thing | Lives in |
 |---|---|
 | Decisions, state, numbers, risks, plans, briefs, charters | hq (this repo) |
-| Work that spans several sessions or departments | `initiatives/<slug>/` in hq: a one-page `status.md` and the documents, listed in its `README.md` |
+| Subjects that go on for weeks | `streams/<slug>/` in hq: the page and its diary of outcomes |
 | Source code, CI, releases | The org's code repos, which own their technical facts (their own docs); hq links to them and does not restate them |
 <!-- IF product-repos -->
 | Tasks and bugs | Issues in the product repos and the roadmap tracker listed in `org.yaml` (`repos:`, `tracker:`), kept current by the agents as they work; hq links to them. This is not a project-management tool |
@@ -178,11 +182,11 @@ superseded_by: <path>    # only when status is superseded
 ---
 ```
 
-- **Where they go.** Work that one department finishes in one go goes in `departments/<id>/`. Work that spans several sessions or departments gets an initiative, `initiatives/<slug>/`, the CoS's own working memory, which it opens with the `initiatives` skill and does not present to you as a concept (it talks about the work itself): a one-page `status.md` (goal, state, next step, links to documents and decision records) that only the CoS edits. A brief that names an initiative means: write your documents in its folder as `YYYY-MM-DD-<dept-id>-<slug>.md` and put `initiative: <slug>` in your handoff.
-- **Indexes.** Each folder of documents has a `README.md` with one line per document, newest first: `- [<file>](<file>): <what it answers>`, with ` (superseded)` when it is; an archived document leaves it. Read the index first and open only the documents you need. Whoever adds, supersedes or archives a document updates the index of its folder in the same change. `initiatives/README.md` and each `status.md` are the CoS's.
+- **Where they go.** A department's work goes in `departments/<id>/`, also when it is part of a stream: an event of the stream links it. A document that belongs to no department goes in `streams/<slug>/`.
+- **Indexes.** Each folder of documents has a `README.md` with one line per document, newest first: `- [<file>](<file>): <what it answers>`, with ` (superseded)` when it is; an archived document leaves it. Read the index first and open only the documents you need. Whoever adds, supersedes or archives a document updates the index of its folder in the same change.
 - When a newer document replaces one, set `status: superseded` and `superseded_by` on the old one, and leave its body as it is.
 - An archived document moves to `archive/`, keeping its path (for example `archive/departments/<id>/<file>`), with `status: archived`. Archive only when the CEO asks or agrees; the move is an hq commit. `.ignore` keeps `archive/` out of default searches: search it only when old material is needed, by naming `archive/` as the path.
-- Files with a format of their own keep it and get no such frontmatter: decision records, `company/` files, briefs, charters, agent files, `inbox/` notes, indexes, logs and `status.md`.
+- Files with a format of their own keep it and get no such frontmatter: decision records, `company/` files, briefs, charters, agent files, `inbox/` notes, indexes, logs and the pages and diaries in `streams/`.
 
 ## Handoffs
 
@@ -194,7 +198,7 @@ Full support: Claude Code on your own machine with the plugin installed for this
 
 ## Plugin requirement
 
-The `ceo-of-agents` plugin must be installed for this hq's folder (`claude plugin install ceo-of-agents@ceo-of-agents --scope project`, run in the folder; repeat it on each computer and after moving the folder). Enabled in `.claude/settings.json` alone, it does not load. `.claude/settings.json` also allows `Skill(ceo-of-agents:*)`, so the procedures run without a prompt, also in non-interactive runs (`claude -p`). Claude Code applies that rule only once the folder is trusted: open it once in an interactive Claude Code session and accept the trust prompt (setup does this for the folder it runs in; a fresh clone needs it once). The CoS procedures (`session-start`, `intake`, `record-decision`, `weekly-brief`, `hq-version`, `departments`, `product-repos`, `initiatives`, `close-org`) come from it. They are hidden from the `/` menu: the CEO never types them, the CoS invokes them. Claude Code on the web does not load plugins: there, the CoS tells the CEO these procedures are unavailable and suggests a local session for work that needs them.
+The `ceo-of-agents` plugin must be installed for this hq's folder (`claude plugin install ceo-of-agents@ceo-of-agents --scope project`, run in the folder; repeat it on each computer and after moving the folder). Enabled in `.claude/settings.json` alone, it does not load. `.claude/settings.json` also allows `Skill(ceo-of-agents:*)`, so the procedures run without a prompt, also in non-interactive runs (`claude -p`). Claude Code applies that rule only once the folder is trusted: open it once in an interactive Claude Code session and accept the trust prompt (setup does this for the folder it runs in; a fresh clone needs it once). The CoS procedures (`session-start`, `intake`, `record-decision`, `weekly-brief`, `hq-version`, `departments`, `product-repos`, `streams`, `close-org`) come from it. They are hidden from the `/` menu: the CEO never types them, the CoS invokes them. Claude Code on the web does not load plugins: there, the CoS tells the CEO these procedures are unavailable and suggests a local session for work that needs them.
 <!-- IF holding -->
 The holding also uses the `portfolio-brief` procedure.
 <!-- END IF -->
@@ -209,7 +213,7 @@ These are the CoS's own procedures. The CoS invokes them when a request calls fo
 - `weekly-brief`: write the dated brief and summarize it.
 - `hq-version`: check the hq's framework version against the installed plugin and apply migrations after the CEO's OK.
 - `departments`: add, change or remove a department, or grant one a tool or connector, through a decision card.
-- `initiatives`: open, update, close and archive an initiative folder.
+- `streams`: follow the subjects that go on: route, open, catch up, close.
 - `close-org`: close the org (read-only from then on) or reopen it, each through a decision record.
 - `draft-skill`: draft a skill from a piece of work into `company/skill-drafts/<name>/`; it loads nowhere until added.
 <!-- IF product-repos -->

@@ -31,7 +31,7 @@ The second form exists because an older app shows only the title of a link it do
 - Mark each file once per answer, in a sentence or alone on a line. Several results are several marks.
 - Name the deliverable, not its parts.
 - A picture that the answer shows with the Markdown image form, `![what it shows](path "short name")`, is already marked. Do not add a `coa:result` link for the same file. A picture that is not shown is marked like any other file. A front end treats both as results of that answer, and the same file named both ways counts once.
-- A path under `initiatives/` may appear in a mark. The rule against presenting an initiative as a concept is about the wording, not about where a file is.
+- A path under `streams/` may appear in a mark. The text names a stream by its title; the rule is about the wording, not about where a file is.
 
 ## Results made by a department
 

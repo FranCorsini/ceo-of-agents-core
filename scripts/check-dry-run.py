@@ -26,7 +26,7 @@ import check_setup_answers as sa  # noqa: E402
 BASE_FILES = (
     "CLAUDE.md", "operating-model.md", "org.yaml", "company/state.md", "company/decision-queue.md",
     "company/vision.md", "company/strategy.md", "decisions/0001-setup.md", "decisions/README.md",
-    "inbox/README.md", "initiatives/README.md", "metrics/README.md", "archive/README.md",
+    "inbox/README.md", "streams/README.md", "metrics/README.md", "archive/README.md",
     "company/threads/README.md",
     "company/threads/period-summaries.json",
     ".gitignore", ".ignore", ".claude/agents/reader.md", ".claude/agents/worker.md",
