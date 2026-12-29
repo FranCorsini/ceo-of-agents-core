@@ -257,6 +257,22 @@ def behaviour(errors):
         "\n  - ACME-T6 [low]: Check the export (due 2026-Q1) (since 2026-01-14)\n"
         "- ACME-T4 [normal]: Reply to the beta tester (due 2026-01) (since")}),
          ["company/todo.md lines not in the line format: 0", "verdict: ok"])
+    case("todo stream markers", hq(**{"company/todo.md": GOOD_TODO.replace(
+        "Status: waiting on Legal (since 2026-01-10)", "Status: waiting on Legal (since 2026-01-10; stream vendor-renewals)").replace(
+        "\n- ACME-T4 [normal]: Reply to the beta tester (since",
+        "\n  - ACME-T6 [low]: Check the export (due 2026-Q1) (since 2026-01-14; stream q1-beta)\n"
+        "- ACME-T4 [normal]: Reply to the beta tester (since")}),
+         ["company/todo.md lines not in the line format: 0", "verdict: ok"])
+    case("todo bad stream markers", hq(**{"company/todo.md": GOOD_TODO.replace(
+        "Status: waiting on Legal (since 2026-01-10)", "Status: waiting on Legal (since 2026-01-10; stream Vendor Renewals)").replace(
+        "Reply to the beta tester (since 2026-01-14)", "Reply to the beta tester (since 2026-01-14; stream -beta)").replace(
+        "(done 2026-01-12)", "(done 2026-01-12; stream domains)")}),
+         ["company/todo.md lines not in the line format: 3", "verdict: 3 issue(s)"])
+    case("pending stream markers", hq(state=pending(
+        "- ACME-A1 [high] {ok}: approve the listing (due 2026-01-16) (since 2026-01-14; stream launch)",
+        "- ACME-A2 [low] {do}: rename the folder (since 2026-01-14; by engineering; stream launch)",
+        "- ACME-D1 [normal] {decide}: pick a name (due 2026-Q1) (since 2026-01-10; stream launch; by cos)")),
+         ["pending lines not in the line format: 0", "pending lines with a malformed due marker: 0", "verdict: ok"])
     case("ordinary text with due in todo lines", hq(**{"company/todo.md": GOOD_TODO.replace(
         "Reply to the beta tester (since", "Reply; due sono due (due to the outage) (due 2026-01) (since").replace(
         "Renew the domain (done", "Renew the domain (due to the outage) early (done")}),

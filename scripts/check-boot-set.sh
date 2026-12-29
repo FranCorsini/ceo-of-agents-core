@@ -13,7 +13,8 @@
 # and, only when the optional company/todo.md exists (not part of the boot
 # set), its item lines that do not follow schemas/todo.md (children only in
 # Open, two spaces under a top-level item; a malformed due marker counts as
-# a line not in the format). A line without a due marker is valid. The last line is "verdict: ok" or
+# a line not in the format; an Open line may end its since marker with
+# "; stream <slug>"). A line without a due marker is valid. The last line is "verdict: ok" or
 # "verdict: N issue(s)". Changes nothing on disk and exits 0, except exit 2
 # when the argument is not a directory.
 #
@@ -277,11 +278,15 @@ if [ -f "$todo" ]; then
         next
       }
       date = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\\)$"
+      # An Open line may name its stream inside the since marker:
+      # "(since YYYY-MM-DD; stream <slug>)", slug lowercase letters, digits and
+      # inner hyphens. A done line never carries it.
+      sdate = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9](; stream [a-z0-9]([a-z0-9-]*[a-z0-9])?)?\\)$"
       if (sect == "") next
       # A child: two spaces, only in Open, right under a top-level item.
       # Any other indented list line is a line not in the line format.
       if ($0 ~ /^[ \t]+- /) {
-        if (sect == "open" && top && $0 ~ /^  - / && substr($0, 3) ~ (item "since " date) && !baddue($0)) next
+        if (sect == "open" && top && $0 ~ /^  - / && substr($0, 3) ~ (item "since " sdate) && !baddue($0)) next
         n++
         if (n <= 3) print "Q   line " NR ": " first8($0)
         next
@@ -290,7 +295,7 @@ if [ -f "$todo" ]; then
       top = 0
       if ($0 == "- none") next
       if (sect == "open") top = 1
-      if (sect == "open" && $0 ~ (item "since " date) && !baddue($0)) next
+      if (sect == "open" && $0 ~ (item "since " sdate) && !baddue($0)) next
       if (sect == "done" && $0 ~ (item "done " date) && $0 !~ /\(due [^)]*\) \(done /) next
       n++
       if (n <= 3) print "Q   line " NR ": " first8($0)
